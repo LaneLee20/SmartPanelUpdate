@@ -1,0 +1,2210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>智能面板</title>
+<style>
+  :root{
+    --fg: #2f2f2f;
+    --fg-strong: #1f1f1f;
+    --muted-fg: #8a8a8a;
+    --muted-bg: rgba(0,0,0,.05);
+    --accent: rgba(0,0,0,.055);
+    --border: rgba(0,0,0,.1);
+    --primary: #6d5bf6;
+    --radius: 10px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+      "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ height:100%; background:transparent; box-sizing:border-box; }
+  body{
+    font-family:var(--font);
+    color:var(--fg);
+    background:transparent;
+    overflow:hidden;
+    padding:40px;
+    box-sizing:border-box;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{
+    height:100%;
+    width:100%;
+    box-sizing:border-box;
+    display:flex;
+    flex-direction:column;
+    padding:8px 10px;
+    background:#fff;
+    border-radius:16px;
+    box-shadow:0 8px 26px rgba(15,23,42,.13), 0 2px 9px rgba(15,23,42,.07);
+    overflow:hidden;
+  }
+  .row{ display:flex; align-items:center; }
+  .grow{ flex:1 1 auto; min-width:0; }
+
+  /* 顶部输入条 */
+  .inputbar{ margin-top:10px; gap:8px; }
+  .logo{ width:30px; height:30px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; }
+  .main-input{
+    flex:1 1 auto; min-width:0;
+    border:0; outline:0; background:transparent;
+    font-size:18px; line-height:1.55; color:var(--fg-strong);
+    padding:0;
+  }
+  .main-input::placeholder{ color:var(--muted-fg); }
+  .iconbtn{
+    border:0; background:transparent; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center;
+    color:var(--fg); border-radius:6px; padding:4px;
+  }
+  .iconbtn:hover{ background:var(--accent); }
+
+  /* 分隔线 */
+  .sep{ height:1px; background:var(--border); margin:10px 0; flex:0 0 auto; }
+
+  /* 剪贴板预览 */
+  .clip{
+    margin-bottom:10px; border-radius:var(--radius);
+    background:var(--muted-bg); padding:12px;
+  }
+  .clip-inner{ display:flex; width:100%; align-items:center; color:var(--muted-fg); }
+  .clip-copy{ flex:0 0 auto; display:inline-flex; color:var(--muted-fg); }
+  .clip-text{
+    margin:0 12px; flex:1 1 auto; min-width:0;
+    font-size:12px; line-height:1.4; color:var(--muted-fg);
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+    overflow:hidden; word-break:break-all;
+  }
+  .clip-x{
+    flex:0 0 auto; border:0; background:transparent; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center;
+    color:var(--muted-fg); border-radius:4px; padding:4px;
+  }
+  .clip-x:hover{ color:var(--fg); }
+
+  /* 四个动作 */
+  .menus{ display:flex; flex-direction:column; gap:4px; flex:1 1 auto; overflow:auto; scrollbar-width:none; }
+  .menus::-webkit-scrollbar{ width:0; height:0; }
+  .feature{
+    display:flex; width:100%; align-items:center; gap:12px;
+    border:0; background:transparent; cursor:pointer; text-align:left;
+    border-radius:var(--radius); padding:8px 16px;
+    transition:background .15s ease; user-select:none; color:var(--fg);
+    font-family:inherit;
+  }
+  .feature:hover{ background:var(--accent); }
+  .feature.sel{ background:var(--accent); }
+  .feature .ic{ display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; color:var(--fg); }
+  .feature .title{ margin:0; flex:1 1 auto; font-size:14px; color:var(--fg); }
+  .feature .ret{ color:var(--muted-fg); flex:0 0 auto; }
+
+  /* 底部 */
+  .footer{
+    display:flex; flex-direction:row; justify-content:space-between;
+    padding:6px 0; font-size:12px; color:var(--muted-fg); flex:0 0 auto;
+  }
+  .footer-left{ display:flex; align-items:center; gap:4px; font-size:12px; color:var(--muted-fg); }
+  .fa{
+    border:0; background:transparent; cursor:pointer;
+    display:flex; align-items:center; gap:4px;
+    border-radius:4px; padding:2px 6px; color:var(--muted-fg);
+    font-size:12px; font-family:inherit; transition:background .15s, color .15s;
+  }
+  .fa:hover{ background:var(--accent); color:var(--fg); }
+  .fa svg{ color:var(--fg); }
+  .pinbtn{
+    border:0; background:transparent; cursor:pointer; margin-right:4px;
+    display:flex; align-items:center; color:var(--fg); transition:transform .15s;
+  }
+  .pinbtn.pinned{ transform:rotate(40deg); color:var(--primary); }
+  .setbtn{
+    border:0; background:transparent; cursor:pointer; margin-right:10px;
+    display:flex; align-items:center; color:var(--muted-fg); transition:color .15s, transform .3s;
+  }
+  .setbtn:hover{ color:var(--fg); transform:rotate(45deg); }
+
+  /* 聊天视图 */
+  .messages{ flex:1 1 auto; overflow-y:auto; display:flex; flex-direction:column; gap:12px; padding-bottom:4px; }
+  .msg{ display:flex; flex-direction:column; width:100%; max-width:800px; }
+  .msg.user{ align-items:flex-end; }
+  .msg .bubble{ margin-top:4px; font-size:14px; line-height:1.65; white-space:pre-wrap; word-break:break-word; }
+  .msg.user .bubble{ border-radius:10px; background:var(--muted-bg); padding:10px 16px; }
+  .msg.assistant .bubble{ color:var(--fg-strong); padding:0 2px; white-space:normal; }
+  /* 助手回复按 markdown 渲染成富文本（下面这些只管 .md 内部） */
+  .md > *:first-child{ margin-top:0; }
+  .md > *:last-child{ margin-bottom:0; }
+  .md p{ margin:0 0 8px; }
+  .md h1,.md h2,.md h3,.md h4,.md h5,.md h6{ margin:13px 0 6px; font-weight:600; line-height:1.4; }
+  .md h1{ font-size:19px; }
+  .md h2{ font-size:17px; }
+  .md h3{ font-size:15.5px; }
+  .md h4,.md h5,.md h6{ font-size:14px; }
+  .md ul,.md ol{ margin:0 0 8px; padding-left:22px; }
+  .md li{ margin:3px 0; }
+  .md li > p{ margin:0; }
+  .md strong{ font-weight:600; }
+  .md em{ font-style:italic; }
+  .md del{ opacity:.65; }
+  .md code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px;
+    background:var(--muted-bg); border-radius:4px; padding:1px 5px;
+  }
+  .md pre{ margin:0 0 10px; padding:10px 12px; background:var(--muted-bg); border-radius:8px; overflow-x:auto; }
+  .md pre code{ background:none; padding:0; font-size:12.5px; line-height:1.55; white-space:pre; }
+  .md blockquote{ margin:0 0 10px; padding:2px 0 2px 11px; border-left:3px solid var(--border); opacity:.85; }
+  .md a{ color:#3b82f6; text-decoration:underline; }
+  .md hr{ border:none; border-top:1px solid var(--border); margin:13px 0; }
+  .md table{ border-collapse:collapse; margin:0 0 10px; font-size:13px; width:100%; }
+  .md th,.md td{ border:1px solid var(--border); padding:5px 8px; text-align:left; vertical-align:top; }
+  .md th{ background:var(--muted-bg); font-weight:600; }
+  .typing{ display:inline-flex; align-items:center; gap:6px; color:var(--muted-fg); font-size:12px; }
+  .spinner{ width:14px; height:14px; border:2px solid var(--border); border-top-color:var(--muted-fg); border-radius:50%; animation:spin 1s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  /* 翻译视图 */
+  .langbar{ display:flex; align-items:center; gap:16px; justify-content:center; margin-bottom:14px; flex:0 0 auto; }
+  .lang-box{
+    display:flex; align-items:center; height:36px; min-width:100px; flex:1 1 auto;
+    border:1px solid var(--border); border-radius:8px; background:var(--muted-bg);
+    padding:0 12px; font-size:14px; color:var(--muted-fg);
+  }
+  .lang-select{
+    height:36px; min-width:130px; flex:1 1 auto; border:1px solid var(--border);
+    border-radius:8px; background:#fff; color:var(--fg); font-size:14px;
+    font-family:inherit; padding:0 10px; outline:none; cursor:pointer;
+  }
+  .lang-out{ flex:1 1 auto; overflow:auto; font-size:14px; line-height:1.7; white-space:pre-wrap; word-break:break-word; color:var(--fg-strong); }
+  .engine-tag{ font-size:11px; color:var(--muted-fg); padding:4px 2px 2px; flex:0 0 auto; }
+  .lang-empty{ color:var(--muted-fg); font-style:italic; }
+  .err{ color:#c0392b; font-size:13px; padding:6px 2px; word-break:break-all; }
+
+  /* 互译视图 */
+  .pair-top{ display:flex; align-items:center; gap:8px; flex:0 0 auto; padding:6px 2px 8px; }
+  .pair-title{ font-size:12px; color:var(--muted-fg); flex:0 0 auto; white-space:nowrap; }
+  .pair-dropwrap{ position:relative; flex:0 0 auto; }
+  .pair-pick{
+    display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 10px; white-space:nowrap; flex:0 0 auto;
+    border:1px solid var(--border); border-radius:9px; background:#fff; cursor:pointer;
+    font-family:inherit; font-size:13px; color:var(--fg);
+  }
+  .pair-pick:hover{ background:var(--accent); }
+  .pair-badge{
+    width:16px; height:16px; flex:0 0 auto; border-radius:4px; font-style:normal;
+    display:inline-flex; align-items:center; justify-content:center;
+    font-size:9px; line-height:1; color:#fff; background:#9aa4b2;
+  }
+  .pair-caret{ display:inline-flex; color:var(--muted-fg); }
+  .pair-pop{
+    position:absolute; left:0; top:38px; z-index:30; width:214px; max-height:290px; overflow:auto;
+    background:#fff; border-radius:12px; padding:6px; scrollbar-width:none;
+    box-shadow:0 10px 28px rgba(15,23,42,.16), 0 2px 8px rgba(15,23,42,.08);
+  }
+  .pair-pop::-webkit-scrollbar{ width:0; height:0; }
+  .pair-opt{
+    display:flex; align-items:center; gap:9px; width:100%; height:34px; padding:0 9px;
+    border:0; border-radius:8px; background:transparent; cursor:pointer;
+    font-family:inherit; font-size:13px; color:var(--fg); text-align:left;
+  }
+  .pair-opt:hover{ background:var(--muted-bg); }
+  .pair-opt.on{ background:var(--muted-bg); }
+  .pair-opt-name{ flex:1 1 auto; }
+  .pair-tick{ display:inline-flex; color:#e5484d; }
+  .pair-go{
+    display:inline-flex; align-items:center; gap:5px; height:32px; padding:0 12px; white-space:nowrap; flex:0 0 auto;
+    border:0; border-radius:9px; background:var(--muted-bg); cursor:pointer;
+    font-family:inherit; font-size:13px; color:var(--fg-strong);
+  }
+  .pair-go:hover{ background:var(--accent); }
+  .pair-go.busy{ opacity:.55; }
+  .pair-split{
+    display:inline-flex; align-items:center; gap:5px;
+    border:0; background:transparent; color:var(--muted-fg); cursor:pointer;
+    font-size:12px; padding:5px 7px; border-radius:6px; white-space:nowrap; flex:0 0 auto;
+  }
+  .pair-split:hover{ background:var(--accent); color:var(--fg); }
+  .pair-split svg{ display:block; opacity:.85; }
+  .pair-wingroup{ display:inline-flex; align-items:center; gap:2px; flex:0 0 auto; }
+  .pair-winbtn{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:26px; height:26px;
+    border:0; background:transparent; color:var(--muted-fg); cursor:pointer;
+    border-radius:6px; flex:0 0 auto;
+  }
+  .pair-winbtn:hover{ background:var(--accent); color:var(--fg); }
+  .pair-winbtn svg{ display:block; }
+  .pair-winbtn[data-act="pairClose"]:hover{ background:rgba(220,38,38,.10); color:#dc2626; }
+  .pair-a{ font-size:12px; font-weight:600; }
+  .pair-arrow{ display:inline-flex; color:var(--muted-fg); }
+  .pair-sp{ flex:1 1 auto; }
+  .pair-model{
+    max-width:206px; min-width:0; flex:0 1 auto; height:32px; border:0; border-radius:9px; background:var(--muted-bg);
+    padding:0 8px; font-family:inherit; font-size:12px; color:var(--muted-fg); outline:none; cursor:pointer;
+  }
+  .pair-nomodel{ font-size:12px; color:var(--muted-fg); }
+  .pair-model-wrap{ display:inline-flex; align-items:center; gap:4px; min-width:0; max-width:270px; flex:0 1 auto; }
+  .pair-custom-btn{ flex:0 0 auto; width:26px; height:26px; border:0; border-radius:8px; background:var(--muted-bg); color:var(--muted-fg); cursor:pointer; font-size:13px; padding:0; }
+  .pair-custom-btn:hover{ background:var(--accent); color:var(--fg-strong); }
+  .pair-custom-input{ width:182px; height:30px; border:1px solid var(--border); border-radius:8px; padding:0 8px; font-family:inherit; font-size:12px; outline:none; background:#fff; color:var(--fg); }
+  .pair-body{ flex:1 1 auto; display:flex; min-height:0; }
+  .pair-l,.pair-r{ flex:1 1 50%; min-width:0; display:flex; flex-direction:column; }
+  .pair-l{ padding-right:12px; }
+  .pair-r{ padding-left:12px; }
+  .pair-div{ width:1px; background:var(--border); flex:0 0 auto; }
+  .pair-ta{
+    flex:1 1 auto; width:100%; border:0; outline:0; resize:none; background:transparent; padding:0;
+    font-family:inherit; font-size:14px; line-height:1.7; color:var(--fg-strong);
+  }
+  .pair-ta::placeholder{ color:var(--muted-fg); }
+  .pair-rhead{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex:0 0 auto; }
+  .pair-hint{ font-size:11.5px; color:var(--muted-fg); }
+  .pair-copy{ padding:2px; color:var(--muted-fg); }
+  .pair-out{
+    flex:1 1 auto; overflow:auto; padding-top:8px; font-size:14px; line-height:1.7;
+    word-break:break-word; color:var(--fg-strong); white-space:pre-wrap;
+  }
+  .pair-empty{ color:var(--muted-fg); }
+  .pair-out,.pair-out *{ -webkit-user-select:text; user-select:text; cursor:text; }
+  .pair-hl{
+    background:rgba(109,91,246,.16); color:inherit; border-radius:3px;
+    box-shadow:0 0 0 1px rgba(109,91,246,.22) inset;
+  }
+  .pair-lwrap{ position:relative; flex:1 1 auto; min-height:0; display:flex; }
+  .pair-mirror{
+    position:absolute; left:0; top:0; right:0; bottom:0; overflow:hidden; pointer-events:none;
+    white-space:pre-wrap; word-break:break-word; font-family:inherit; font-size:14px; line-height:1.7; color:transparent;
+  }
+  .pair-mirror .pair-hl{
+    background:rgba(109,91,246,.16); border-radius:3px;
+    box-shadow:0 0 0 1px rgba(109,91,246,.22) inset;
+  }
+  #pairInput{ position:relative; z-index:1; }
+  .foot-model{ font-size:11px; color:var(--muted-fg); max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-right:2px; }
+  .foot-ver{ font-size:11px; color:var(--muted-fg); margin-left:2px; opacity:.75; }
+  .footer-mid{ display:inline-flex; align-items:center; gap:3px; font-size:11px; color:var(--primary); background:rgba(109,91,246,.09); border-radius:6px; padding:1px 4px 1px 6px; white-space:nowrap; overflow:hidden; }
+  .footer-mid .fm-x{ border:0; background:transparent; color:var(--muted-fg); font-size:12px; line-height:14px; cursor:pointer; padding:0 2px; }
+.qa-toast{ position:absolute; left:50%; transform:translateX(-50%); bottom:56px; background:rgba(31,31,31,.92); color:#fff; font-size:12px; line-height:18px; padding:7px 14px; border-radius:10px; z-index:70; pointer-events:none; white-space:nowrap; max-width:86%; overflow:hidden; text-overflow:ellipsis; }
+  .auto-hint{ text-align:center; font-size:12px; color:var(--primary); margin:-4px 0 10px; }
+  .mix-pick{ display:flex; flex-direction:column; gap:10px; padding:18px 12px; }
+  .mix-title{ text-align:center; font-size:13px; color:var(--muted-fg); }
+  .mix-opt{ border:1px solid var(--border); background:var(--muted-bg); border-radius:10px; padding:12px; font-size:14px; color:var(--fg-strong); cursor:pointer; }
+  .mix-opt:hover{ background:var(--accent); }
+  .pair-out.pair-editable{ outline:0; cursor:text; }
+  .pair-out.pair-editable:empty:before{ content:attr(data-ph); color:var(--muted-fg); }
+  .pair-out.pair-editable mark{ cursor:text; }
+
+  /* 截屏翻译 */
+  .shot-wrap{display:flex;flex-direction:column;gap:8px;min-height:0}
+  .shot-head{font-size:12px;font-weight:600;color:var(--fg-strong);opacity:.8}
+  .shot-imgbox{flex:1;min-height:0;overflow:auto;border:1px solid var(--border);border-radius:10px;background:#eef1f6;display:flex;align-items:flex-start;justify-content:center}
+  .shot-img{display:block;max-width:100%;height:auto}
+  .shot-empty{padding:32px 12px;text-align:center;color:var(--muted-fg);font-size:13px;line-height:1.6}
+  .shot-tip{font-size:11px;color:var(--muted-fg);text-align:center}
+  .shot-actions{display:flex;gap:8px}
+  .shot-btn{flex:1;border:1px solid var(--border);background:var(--muted-bg);color:var(--fg);border-radius:8px;padding:7px 10px;font-size:12px;cursor:pointer}
+  .shot-btn.primary{background:var(--primary);color:#fff;border-color:transparent}
+  .shot-btn:hover{filter:brightness(.96)}
+
+  /* 输出区可选中复制：不触发面板拖动 */
+  .lang-out,.bubble,.md,.messages,.msg,.engine-tag,.typing,.err,.clip-text,.clip-inner,.shot-tip,.shot-empty,.shot-imgbox,.rerun-bar *{-webkit-user-select:text;user-select:text;cursor:text;}
+  .rerun-bar{display:flex;align-items:center;gap:6px;flex:0 0 auto;padding:5px 2px 2px;font-size:11px;color:var(--muted-fg);}
+  .rerun-bar select{flex:1;min-width:0;height:24px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--fg);font-size:11px;padding:0 6px;cursor:pointer;}
+  .rerun-bar .rerun-tag{white-space:nowrap;}
+  .rerun-none{padding:5px 2px;font-size:11px;color:var(--muted-fg);}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+  'use strict';
+
+  var API = '/dsh-suite/quick-assistant';
+
+  var state = {
+    route: 'home',
+    clipboard: '',
+    input: '',
+    lastClipForTranslate: '',   // 单栏翻译页：上次翻译用的剪贴板，防同内容重复触发
+    messages: [],
+    loading: false,
+    isPinned: false,
+    targetLang: '自动识别',
+    selectedIndex: -1,
+    models: [],
+    model: null,
+    cfg: { translateModel: null, defaultModel: null },
+    error: '',
+    pendingFeature: null,
+    mixPick: false,
+    autoHint: '',
+    upd: null,
+    appVersion: '',
+    toast: '',
+    notice: '',
+    screenshotBusy: false,
+    screenshotImage: '',
+    rerunFree: false,            // 翻译页：用户主动选了「免费翻译」
+  };
+
+  // 互译面板独立状态：互不干扰主聊天，也不依赖 state.loading
+  state.pair = { target: 'auto', input: '', result: '', model: null, loading: false, err: '', picker: false, ending: 'zh', lastText: '', align: null, alignKey: '', leftRange: null, leftKey: '', editing: false, reversing: false, editTimer: null, editAbort: null, modelPicked: false, useFree: true, lastClip: '' };
+  var SPLIT_MODE = /[?&]split=1/.test(location.search);
+  function pairRestoreSplit() {
+    try {
+      var ss = localStorage.getItem('dsh-qa-split-state');
+      if (!ss) return;
+      var saved = JSON.parse(ss);
+      var sp = saved && saved.pair;
+      if (!sp) return;
+      state.pair.target = sp.target || 'auto';
+      state.pair.input = sp.input || '';
+      state.pair.result = sp.result || '';
+      state.pair.lastText = sp.lastText || '';
+      state.pair.model = sp.model || null;
+      state.pair.ending = sp.ending || 'zh';
+      state.pair.align = null; state.pair.leftRange = null;
+    } catch (e) {}
+  }
+  if (SPLIT_MODE) { state.route = 'pair'; pairRestoreSplit(); }
+  var pairAbort = null;
+  var pairTimer = null;
+  var pairAlignAbort = null;
+  var pairAlignTimer = null;
+  var pairAlignCache = {};
+  var pairAlignCacheR = {};
+  var pairAlignAbortR = null;
+  var pairAlignTimerR = null;
+
+  /* ---------- 图标 ---------- */
+  var ICONS = {
+    logo: '<svg width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="lg" x1="3" y1="3" x2="27" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#8b5cf6"/><stop offset="1" stop-color="#4f8bff"/></linearGradient></defs><rect x="1" y="1" width="28" height="28" rx="8" fill="url(#lg)"/><path d="M15.6 6.2 9.4 16.1h4.2l-1.2 7.7 6.2-9.9h-4.2l1.2-7.7Z" fill="#fff"/></svg>',
+    copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+    x: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+    refresh: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v6h-6"/></svg>',
+    messageSquare: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    languages: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>',
+    fileText: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
+    lightbulb: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>',
+    cornerDownLeft: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></svg>',
+    circleArrowLeft: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 12H8"/><path d="m12 8-4 4 4 4"/></svg>',
+    arrowLeft: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>',
+    pin: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a2 2 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>',
+    settings: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
+    arrowLeftRight: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg>',
+    chevronDown: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+    check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+    arrowRight: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
+    split: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>',
+    minimize: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg>',
+    screenshot: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a2 2 0 0 1 2-2h2"/><path d="M16 3h2a2 2 0 0 1 2 2v2"/><path d="M20 17v2a2 2 0 0 1-2 2h-2"/><path d="M8 21H6a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
+  };
+
+  var FEATURES = [
+    { key: 'chat',        icon: 'messageSquare', title: '回答此问题', prompt: '' },
+    { key: 'translate',   icon: 'languages',     title: '文本翻译',   prompt: null },
+    { key: 'summary',     icon: 'fileText',      title: '内容总结',   prompt: '帮我总结一下这段话' },
+    { key: 'explanation', icon: 'lightbulb',     title: '解释说明',   prompt: '帮我解释一下这个概念' },
+    { key: 'screenshot', icon: 'screenshot', title: '截屏翻译', prompt: null },
+    { key: 'pair',        icon: 'arrowLeftRight', title: '中英互译',   prompt: null }
+  ];
+
+  var LANGS = ['自动识别', '中文', '英文', '日本語', '한국어', 'Français', 'Deutsch', 'Español', 'Русский'];
+
+  /* ---------- 互译面板 ---------- */
+  // 语言顺序对齐主流翻译工具；auto = 智能识别（输入中文译英文、输入英文译中文）
+  var PAIR_LANGS = [
+    { code: 'auto', name: '智能识别', tag: '', c: '#6d5bf6' },
+    { code: 'en',   name: '英文',     tag: 'EN',   c: '#3b6ef0' },
+    { code: 'zh',   name: '简体中文', tag: '中',   c: '#e5484d' },
+    { code: 'zhtw', name: '繁體中文', tag: '繁',   c: '#c9433f' },
+    { code: 'ja',   name: '日文',     tag: '日',   c: '#d8494f' },
+    { code: 'ko',   name: '韩文',     tag: '한',   c: '#4b6bd6' },
+    { code: 'fr',   name: '法文',     tag: 'FR',   c: '#4467c4' },
+    { code: 'de',   name: '德文',     tag: 'DE',   c: '#4d4d4d' },
+    { code: 'it',   name: '意大利文', tag: 'IT',   c: '#2f9e63' },
+    { code: 'es',   name: '西班牙文', tag: 'ES',   c: '#d99a2b' }
+  ];
+  var PAIR_PROMPT_NAME = { en: '英文', zh: '简体中文', zhtw: '繁体中文', ja: '日文', ko: '韩文', fr: '法文', de: '德文', it: '意大利文', es: '西班牙文' };
+  var PAIR_MODEL_KEY = 'dsh-qa-pair-model';
+
+  /* ---------- 工具 ---------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  /* ---------- markdown 渲染（轻量、零依赖、先转义再生成标签，模型输出带不进任何原始 HTML） ---------- */
+  function mdInline(s) {
+    var out = String(s == null ? '' : s);
+    out = out.replace(/`([^`]+)`/g, function (m, c) { return '<code>' + c + '</code>'; });
+    out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    out = out.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+    out = out.replace(/(^|[^*])\*([^*\s][^*\n]*)\*/g, '$1<em>$2</em>');
+    out = out.replace(/(^|[^_\w])_([^_\s][^_\n]*)_/g, '$1<em>$2</em>');
+    out = out.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    out = out.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, function (m, t, u) {
+      if (!/^https?:\/\//i.test(u)) return t;
+      return '<a href="' + u + '" target="_blank" rel="noreferrer noopener">' + t + '</a>';
+    });
+    return out;
+  }
+
+  function mdTable(rows) {
+    function cells(line) {
+      var s = String(line).trim();
+      if (s.charAt(0) === '|') s = s.slice(1);
+      if (s.charAt(s.length - 1) === '|') s = s.slice(0, -1);
+      return s.split('|');
+    }
+    var head = cells(rows[0]);
+    var body = rows.slice(2);
+    var html = '<table><thead><tr>';
+    for (var a = 0; a < head.length; a++) html += '<th>' + mdInline(esc(head[a].trim())) + '</th>';
+    html += '</tr></thead><tbody>';
+    for (var b = 0; b < body.length; b++) {
+      var cs = cells(body[b]);
+      html += '<tr>';
+      for (var c = 0; c < head.length; c++) html += '<td>' + mdInline(esc((cs[c] || '').trim())) + '</td>';
+      html += '</tr>';
+    }
+    return html + '</tbody></table>';
+  }
+
+  function mdToHtml(raw) {
+    var src = String(raw == null ? '' : raw).replace(/\r\n?/g, '\n');
+    if (!src.trim()) return '';
+    var lines = src.split('\n');
+    var out = [];
+    var para = [];
+    function flushPara() {
+      if (!para.length) return;
+      var body = [];
+      for (var k = 0; k < para.length; k++) body.push(mdInline(esc(para[k])));
+      out.push('<p>' + body.join('<br>') + '</p>');
+      para.length = 0;
+    }
+    var i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      /* 围栏代码块 */
+      var fence = line.match(/^\s*(```+|~~~+)\s*([^\s`]*)\s*$/);
+      if (fence) {
+        flushPara();
+        var mark = fence[1].charAt(0);
+        var lang = fence[2] || '';
+        var code = [];
+        i++;
+        while (i < lines.length && !new RegExp('^\\s*' + (mark === '`' ? '```' : '~~~')).test(lines[i])) { code.push(lines[i]); i++; }
+        i++;
+        out.push('<pre><code' + (lang ? ' class="language-' + esc(lang) + '"' : '') + '>' + esc(code.join('\n')) + '</code></pre>');
+        continue;
+      }
+      if (!line.trim()) { flushPara(); i++; continue; }
+      /* 分隔线 */
+      if (/^\s{0,3}([-*_])\s*(?:\1\s*){2,}$/.test(line)) { flushPara(); out.push('<hr>'); i++; continue; }
+      /* 标题 */
+      var hm = line.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/);
+      if (hm) {
+        flushPara();
+        var lv = hm[1].length;
+        out.push('<h' + lv + '>' + mdInline(esc(hm[2])) + '</h' + lv + '>');
+        i++;
+        continue;
+      }
+      /* 引用 */
+      if (/^\s{0,3}>/.test(line)) {
+        flushPara();
+        var quote = [];
+        while (i < lines.length && /^\s{0,3}>/.test(lines[i])) { quote.push(lines[i].replace(/^\s{0,3}>\s?/, '')); i++; }
+        out.push('<blockquote>' + mdToHtml(quote.join('\n')) + '</blockquote>');
+        continue;
+      }
+      /* 表格：本行有 | 且下一行是 |---|--- 分隔行 */
+      if (line.indexOf('|') >= 0 && i + 1 < lines.length &&
+          /^\s*\|?[\s:|-]*-[\s:|-]*\|?[\s:|-]*$/.test(lines[i + 1]) && lines[i + 1].indexOf('-') >= 0) {
+        flushPara();
+        var rows = [];
+        while (i < lines.length && lines[i].trim() && lines[i].indexOf('|') >= 0) { rows.push(lines[i]); i++; }
+        out.push(mdTable(rows));
+        continue;
+      }
+      /* 列表 */
+      var lm = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+      if (lm) {
+        flushPara();
+        var ordered = /\d/.test(lm[2]);
+        var items = [];
+        while (i < lines.length) {
+          var m2 = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+          if (m2 && (/\d/.test(m2[2]) === ordered)) { items.push(m2[3]); i++; continue; }
+          if (!lines[i].trim()) break;
+          if (/^\s{2,}\S/.test(lines[i]) && items.length) { items[items.length - 1] += '\n' + lines[i].trim(); i++; continue; }
+          break;
+        }
+        var tag = ordered ? 'ol' : 'ul';
+        var listHtml = '<' + tag + '>';
+        for (var t = 0; t < items.length; t++) {
+          listHtml += '<li>' + mdInline(esc(items[t])).replace(/\n/g, '<br>') + '</li>';
+        }
+        out.push(listHtml + '</' + tag + '>');
+        continue;
+      }
+      /* 普通段落 */
+      para.push(line);
+      i++;
+    }
+    flushPara();
+    return out.join('');
+  }
+
+  /* ---------- 聊天区滚动：重建前记位置，重建后复原；贴底才跟随 ---------- */
+  var pendingScrollBottom = false;
+
+  function chatBox() {
+    return document.querySelector('.messages') || document.querySelector('.lang-out');
+  }
+  function readScroll() {
+    var box = chatBox();
+    if (!box) return null;
+    var gap = box.scrollHeight - box.scrollTop - box.clientHeight;
+    return { atBottom: gap < 56, top: box.scrollTop };
+  }
+  function applyScroll(st) {
+    var box = chatBox();
+    if (!box) return;
+    if (pendingScrollBottom || !st || st.atBottom) box.scrollTop = box.scrollHeight;
+    else box.scrollTop = st.top;
+  }
+
+  function postTray(msg) {
+    try { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg); } catch (e) {}
+  }
+  function requestText() {
+    var input = (state.input || '').trim();
+    var clip = (state.clipboard || '').trim();
+    if (!clip) return input;
+    if (!input || clip === input) return clip;
+    return clip + '\n\n' + input;
+  }
+  function modelForRoute(route) {
+    var m = (route === 'translate') ? state.cfg.translateModel : state.cfg.defaultModel;
+    if (!m || !m.provider || !m.id) return null;
+    return { provider: m.provider, id: m.id };
+  }
+  function needModelError(route) {
+    state.error = (route === 'translate')
+      ? '请先在「智能面板 → 设置」里配置「文本翻译」的默认模型'
+      : '请先在「智能面板 → 设置」里配置「其它三个功能」的默认模型';
+  }
+
+  /* ---------- 渲染 ---------- */
+  function render() {
+    var app = document.getElementById('app');
+    var st = readScroll();
+    if (state.route === 'home') app.innerHTML = viewHome();
+    else if (state.route === 'translate') app.innerHTML = viewTranslate();
+    else if (state.route === 'pair') app.innerHTML = viewPair();
+    else if (state.route === 'screenshot') app.innerHTML = viewScreenshot();
+    else app.innerHTML = viewChat();
+    if (state.upd) app.innerHTML += viewUpdate();
+    if (state.toast) app.innerHTML += '<div class="qa-toast">' + esc(state.toast) + '</div>';
+    // fallback notice lives in the footer center now
+    bind();
+    applyScroll(st);
+    pendingScrollBottom = false;
+  }
+
+  /* bottom-center hint: one short line; full text stays in title */
+  function briefNotice() {
+    var raw = String(state.notice || '');
+    if (!raw) return '';
+    var short = raw;
+    var m = raw.match(/已自动切换到\s*(.+)$/);
+    if (m) short = '\u21bb 已切到 ' + m[1];
+    else if (raw.indexOf('正在等待') === 0) {
+      var w = raw.match(/正在等待\s*(.+?)\s*响应/);
+      short = '\u23f3 等待 ' + (w ? w[1] : '模型') + '\u2026';
+    }
+    if (short.length > 30) short = short.slice(0, 30) + '\u2026';
+    return '<div class="footer-mid" title="' + esc(raw) + '">' + esc(short) +
+      '<button class="fm-x" data-act="closeNotice" title="关闭提示">\u00d7</button></div>';
+  }
+
+  function modelLabel(m) {
+    if (!m) return '当前模型';
+    var list = state.models || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].provider === m.provider && list[i].id === m.id) return list[i].name || (m.provider + ' \u00b7 ' + m.id);
+    }
+    return (m.provider || '') + ' \u00b7 ' + (m.id || '');
+  }
+
+  /* 4 秒还没出字就明说在等谁、等多久会自动切 */
+  var waitHintTimer = null;
+  function startWaitHint(m) {
+    stopWaitHint(false);
+    var label = modelLabel(m);
+    waitHintTimer = setTimeout(function () {
+      waitHintTimer = null;
+      state.notice = '正在等待 ' + label + ' 响应\u2026超过 15 秒无响应会自动切换到兜底模型';
+      render();
+    }, 4000);
+  }
+  function stopWaitHint(clearNotice) {
+    if (waitHintTimer) { clearTimeout(waitHintTimer); waitHintTimer = null; }
+    if (clearNotice && state.notice && state.notice.indexOf('正在等待') === 0) {
+      state.notice = '';
+      render();
+    }
+  }
+
+  /* 更新弹窗：启动自动检查到新版本时由 C# 自动弹出 */
+  function viewUpdate() {
+    var u = state.upd || {};
+    var notes = String(u.notes || '').split(/\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x; });
+    var busy = !!u.busy;
+    var msg = u.msg || '';
+    return '' +
+      '<div class="upd-mask" style="position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(255,255,255,.86);display:flex;align-items:center;justify-content:center;z-index:60;">' +
+        '<div class="upd-card" style="width:320px;max-width:88%;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 32px rgba(15,23,42,.16);padding:18px 18px 14px;">' +
+          '<div style="font-size:14px;font-weight:600;color:var(--fg-strong);margin-bottom:6px;">发现新版本 v' + esc(String(u.version || '')) + '</div>' +
+          '<div style="font-size:12px;line-height:19px;color:var(--muted-fg);max-height:96px;overflow:auto;margin-bottom:14px;">' + (notes.length ? notes.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') : '<div>' + esc('修复问题并提升稳定性。') + '</div>') + '</div>' +
+          (msg ? '<div style="font-size:12px;color:var(--primary);margin-bottom:10px;">' + esc(msg) + '</div>' : '') +
+          '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+            '<button data-act="updLater" ' + (busy ? 'disabled ' : '') + 'style="height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--fg);font-size:12px;cursor:pointer;">稍后更新</button>' +
+            '<button data-act="updNow" ' + (busy ? 'disabled ' : '') + 'style="height:30px;padding:0 14px;border-radius:8px;border:none;background:var(--primary);color:#fff;font-size:12px;cursor:pointer;">' + (busy ? '正在更新…' : '立即更新') + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function viewHome() {
+    var clipHtml = '';
+    if (state.clipboard) {
+      clipHtml =
+        '<div class="clip"><div class="clip-inner">' +
+        '<span class="clip-copy">' + ICONS.copy + '</span>' +
+        '<p class="clip-text">' + esc(state.clipboard) + '</p>' +
+        '<button class="clip-x" data-act="clearClip">' + ICONS.x + '</button>' +
+        '</div></div>';
+    }
+    var menuHtml = FEATURES.map(function (f, i) {
+      var sel = i === state.selectedIndex ? ' sel' : '';
+      var ret = i === state.selectedIndex ? '<span class="ret">' + ICONS.cornerDownLeft + '</span>' : '';
+      return '<button class="feature' + sel + '" data-feature="' + f.key + '">' +
+        '<span class="ic">' + ICONS[f.icon] + '</span>' +
+        '<span class="title">' + esc(f.title) + '</span>' + ret + '</button>';
+    }).join('');
+    var mForName = modelForRoute('others');
+    var modelName = '';
+    if (mForName) {
+      for (var mi = 0; mi < state.models.length; mi++) {
+        if (state.models[mi].provider === mForName.provider && state.models[mi].id === mForName.id) {
+          var mm = state.models[mi];
+          modelName = (mm.name && mm.name.indexOf('?') < 0) ? mm.name : mm.id;
+          break;
+        }
+      }
+      if (!modelName) modelName = mForName.id;
+    }
+    var placeholder = state.clipboard ? '你想对下方文字做什么' : ('询问 ' + (modelName || '模型') + ' 获取帮助...');
+    return '' +
+      '<div class="row inputbar">' +
+        '<span class="logo">' + ICONS.logo + '</span>' +
+        '<input id="mainInput" class="main-input" value="' + esc(state.input) + '" placeholder="' + esc(placeholder) + '" />' +
+      '</div>' +
+      '<div class="sep"></div>' +
+      clipHtml +
+      '<main class="menus">' + menuHtml + '</main>' +
+      '<div class="sep"></div>' +
+      footerHtml({ showBackspace: !state.input && !state.clipboard ? false : (state.input.length === 0), escAction: '关闭', showModel: modelName });
+  }
+
+  function viewChat() {
+    var msgs = state.messages.map(function (m) {
+      var cls = m.role === 'user' ? 'user' : 'assistant';
+      var inner = (m.role === 'user')
+        ? esc(m.content || '')
+        : '<div class="md">' + mdToHtml(m.content || '') + '</div>';
+      return '<div class="msg ' + cls + '"><div class="bubble">' + inner + '</div></div>';
+    }).join('');
+    if (state.loading && !(state.messages.length && state.messages[state.messages.length - 1].role === 'assistant' && state.messages[state.messages.length - 1].content)) {
+      msgs += '<div class="msg assistant"><div class="typing"><span class="spinner"></span>思考中…</div></div>';
+    }
+    var errHtml = state.error ? '<div class="err">' + esc(state.error) + '</div>' : '';
+    var inputHtml = '';
+    if (state.route === 'chat') {
+      inputHtml = '<div class="row inputbar">' +
+        '<span class="logo">' + ICONS.logo + '</span>' +
+        '<input id="mainInput" class="main-input" value="' + esc(state.input) + '" placeholder="继续追问…" />' +
+        '</div><div class="sep"></div>';
+    }
+    return inputHtml +
+      '<div class="messages">' + msgs + '</div>' + errHtml +
+      rerunBarHtml('others') +
+      '<div class="sep"></div>' +
+      footerHtml({ showBackspace: false, escAction: state.loading ? '暂停' : '返回', nonHome: !state.loading });
+  }
+
+
+  function viewScreenshot() {
+    var body;
+    if (state.screenshotBusy && !state.screenshotImage) {
+      body = '<div class="shot-empty">正在等待框选：请在屏幕上拉框选择要翻译的区域…</div>';
+    } else if (state.screenshotImage) {
+      body = '<div class="shot-imgbox"><img class="shot-img" src="data:image/png;base64,' + state.screenshotImage + '" alt="翻译结果" /></div>' +
+             '<div class="shot-tip">译文已盖在原文位置，可直接复制这张图</div>';
+    } else {
+      body = '<div class="shot-empty">' + esc(state.error || '暂无结果') + '</div>';
+    }
+    var actions = '<div class="shot-actions">' +
+      (state.screenshotImage ? '<button class="shot-btn primary" data-act="shotCopy">复制结果图</button>' +
+        '<button class="shot-btn" data-act="shotAgain">重新截屏</button>' : '') +
+      '</div>';
+    return '<div class="shot-wrap">' +
+      '<div class="shot-head">截屏翻译 · 译成中文</div>' +
+      body + actions +
+      '<div class="sep"></div>' +
+      footerHtml({ escAction: '返回', nonHome: false }) +
+      '</div>';
+  }
+
+  function viewTranslate() {
+    var opts = LANGS.map(function (l) {
+      return '<option value="' + esc(l) + '"' + (l === state.targetLang ? ' selected' : '') + '>' + esc(l) + '</option>';
+    }).join('');
+    if (state.mixPick) {
+      return '' +
+        '<div class="mix-pick">' +
+          '<div class="mix-title">检测到中英文混合，请选择翻译方向</div>' +
+          '<button class="mix-opt" type="button" data-act="mixZh">全部翻译成中文</button>' +
+          '<button class="mix-opt" type="button" data-act="mixEn">全部翻译成英文</button>' +
+        '</div>' +
+        '<div class="sep"></div>' +
+        footerHtml({ showBackspace: false, escAction: '返回', nonHome: false });
+    }
+    var body;
+    if (state.loading && !lastAssistant()) {
+      body = '<div class="lang-empty">翻译中…</div>';
+    } else if (state.translateResult) {
+      body = esc(state.translateResult);
+    } else {
+      body = '<span class="lang-empty">翻译结果…</span>';
+    }
+    return '' +
+      '<div class="langbar">' +
+        '<div class="lang-box"><span>任意语言</span></div>' +
+        '<span style="color:var(--muted-fg);display:inline-flex">' + ICONS.arrowLeftRight + '</span>' +
+        '<select id="langSelect" class="lang-select">' + opts + '</select>' +
+      '</div>' +
+      (state.autoHint ? '<div class="auto-hint">' + esc(state.autoHint) + '</div>' : '') +
+      '<div class="lang-out">' + body + '</div>' +
+      rerunBarHtml('translate') +
+      (state.engineNote ? '<div class="engine-tag" id="engineTag">' + esc(state.engineNote) + '</div>' : '') +
+      '<div class="sep"></div>' +
+      footerHtml({ showBackspace: false, escAction: state.loading ? '暂停' : '返回', nonHome: !state.loading });
+  }
+
+  // 翻译引擎标记：免费显示引擎与匹配度，大模型显示实际用的模型名
+  function engineLabel(e) {
+    if (!e) return '';
+    if (e.engine === 'free') {
+      var m = e.match ? ('，匹配度 ' + e.match) : '';
+      return '⚡ 免费翻译（MyMemory' + m + '）';
+    }
+    var n = e.name || '';
+    if (e.engine === 'llm-fallback') return '🤖 已回退大模型' + (n ? '：' + n : '');
+    return n ? ('🤖 大模型：' + n) : '🤖 大模型翻译';
+  }
+
+function pairLangOf(code) {
+    for (var i = 0; i < PAIR_LANGS.length; i++) if (PAIR_LANGS[i].code === code) return PAIR_LANGS[i];
+    return PAIR_LANGS[0];
+  }
+
+  function pairModelTitle() {
+    if (state.pair.useFree) return '当前：免费翻译（MyMemory）。可切换为指定大模型';
+    var m = state.pair.model;
+    if (m && m.provider && m.id) return '用于翻译的大模型：' + m.provider + ' / ' + m.id;
+    return '选择用于翻译的大模型';
+  }
+
+  function pairHintText() {
+    var tgt = pairTargetLang();
+    var src = (state.pair.target === 'auto') ? (tgt === 'en' ? '中文' : '英文') : '原文';
+    return src + ' \u2192 ' + (PAIR_PROMPT_NAME[tgt] || '中文');
+  }
+
+  function viewPair() {
+    var p = state.pair;
+    var cur = pairLangOf(p.target);
+    var modelOpts = '<option value="__free__"' + (p.useFree ? ' selected' : '') + '>⚡ 免费翻译（MyMemory）</option>' + state.models.map(function (m) {
+      var val = (m.provider || '') + '\u0001' + (m.id || '');
+      var sel = (!p.useFree && p.model && p.model.provider === m.provider && p.model.id === m.id) ? ' selected' : '';
+      return '<option value="' + esc(val) + '"' + sel + '>' + esc(m.name || ((m.provider || '') + ' / ' + (m.id || ''))) + '</option>';
+    }).join('');
+    var pickerHtml = '';
+    if (p.picker) {
+      pickerHtml = '<div class="pair-pop">' + PAIR_LANGS.map(function (l) {
+        var on = l.code === p.target;
+        return '<button class="pair-opt' + (on ? ' on' : '') + '" type="button" data-lang="' + esc(l.code) + '">' +
+          (l.tag ? '<i class="pair-badge" style="background:' + esc(l.c) + '">' + esc(l.tag) + '</i>' : '') +
+          '<span class="pair-opt-name">' + esc(l.name) + '</span>' +
+          (on ? '<span class="pair-tick">' + ICONS.check + '</span>' : '') +
+          '</button>';
+      }).join('') + '</div>';
+    }
+    var outHtml = pairOutHtml();
+    var modelHtml = '<span class="pair-model-wrap">' +
+      (modelOpts ? '<select id="pairModel" class="pair-model" title="' + esc(pairModelTitle()) + '">' + modelOpts + '</select>' : '') +
+      '<button class="pair-custom-btn" type="button" data-act="pairCustom" title="手动输入模型 ID">✎</button>' +
+      '<input id="pairModelCustom" class="pair-custom-input" style="display:none" placeholder="服务商/模型ID，回车确认" />' +
+      '</span>';
+    return '' +
+      '<div class="pair-top">' +
+        '<span class="pair-title">译为</span>' +
+        '<div class="pair-dropwrap">' +
+          '<button class="pair-pick" type="button" data-act="pairPick">' +
+            (cur.tag ? '<i class="pair-badge" style="background:' + esc(cur.c) + '">' + esc(cur.tag) + '</i>' : '') +
+            '<span>' + esc(cur.name) + '</span>' +
+            '<span class="pair-caret">' + ICONS.chevronDown + '</span>' +
+          '</button>' +
+          pickerHtml +
+        '</div>' +
+        '<button class="pair-go" type="button" data-act="pairGo">' +
+          '<span class="pair-a">A</span><span class="pair-arrow">' + ICONS.arrowRight + '</span><span>翻译</span>' +
+        '</button>' +
+        '<span class="pair-sp"></span>' +
+        modelHtml +
+        (SPLIT_MODE
+          ? '<span class="pair-wingroup">' +
+              '<button class="pair-winbtn" type="button" data-act="pairMinimize" title="缩小到任务栏">' + ICONS.minimize + '</button>' +
+              '<button class="pair-winbtn" type="button" data-act="pairClose" title="关闭并合并回主面板">' + ICONS.x + '</button>' +
+            '</span>'
+          : '<button class="pair-split" type="button" data-act="pairSplit" title="拆成独立窗口">' + ICONS.split + '<span>拆分</span></button>') +
+      '</div>' +
+      '<div class="pair-body">' +
+        '<div class="pair-l">' +
+          '<div class="pair-lwrap"><div class="pair-mirror" id="pairMirror" aria-hidden="true"></div>' +
+            '<textarea id="pairInput" class="pair-ta" spellcheck="false" placeholder="请输入文本...">' + esc(p.input) + '</textarea></div>' +
+        '</div>' +
+        '<div class="pair-div"></div>' +
+        '<div class="pair-r">' +
+          '<div class="pair-rhead">' +
+            '<span class="pair-hint" id="pairHint">' + esc(pairHintText()) + '</span>' +
+            '<button class="iconbtn pair-copy" type="button" id="pairCopyBtn" title="复制译文">' + ICONS.copy + '</button>' +
+          '</div>' +
+          '<div class="pair-out pair-editable" id="pairOut" contenteditable="true" spellcheck="false" data-ph="译文（可直接编辑，编辑后左边自动反译）...">' + outHtml + '</div>' +
+          '<div id="pairEngine" class="engine-tag">' + esc(p.engine || '') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="sep"></div>' +
+      footerHtml({ showBackspace: false, escAction: p.loading ? '暂停' : '返回', nonHome: true });
+  }
+
+  /* ---------- 互译引擎 ---------- */
+  function pairParseModel(val) {
+    var s = String(val || '');
+    var i = s.indexOf('\u0001');
+    if (i <= 0) return null;
+    return { provider: s.slice(0, i), id: s.slice(i + 1) };
+  }
+
+  function pairSavedModel() {
+    try {
+      var v = localStorage.getItem(PAIR_MODEL_KEY);
+      return v ? pairParseModel(v) : null;
+    } catch (e) { return null; }
+  }
+
+  function pairEffectiveModel() {
+    var p = state.pair;
+    if (p.model && p.model.provider && p.model.id) return p.model;
+    var saved = pairSavedModel();
+    if (saved && saved.provider && saved.id) return saved;
+    var def = modelForRoute('translate');
+    if (def) return def;
+    if (state.models.length) return { provider: state.models[0].provider, id: state.models[0].id };
+    return null;
+  }
+
+  // 智能识别：汉字占「汉字+字母」比例 > 20% 视为中文（译成英文），否则视为外文（译成中文）
+  function pairDetectLang(text) {
+    var s = String(text || '');
+    var cjk = 0, latin = 0;
+    for (var i = 0; i < s.length; i++) {
+      var code = s.charCodeAt(i);
+      if (code >= 0x4e00 && code <= 0x9fff) cjk++;
+      else if ((code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a)) latin++;
+    }
+    if (!cjk && !latin) return 'zh';
+    return (cjk / (cjk + latin)) > 0.2 ? 'en' : 'zh';
+  }
+
+  function pairTargetLang() {
+    var t = state.pair.target;
+    if (t && t !== 'auto') return t;
+    return pairDetectLang(state.pair.input);
+  }
+
+  function pairStop() {
+    if (pairAbort) { try { pairAbort.abort(); } catch (e) {} pairAbort = null; }
+    if (pairAlignAbort) { try { pairAlignAbort.abort(); } catch (e) {} pairAlignAbort = null; }
+    if (pairAlignTimer) { clearTimeout(pairAlignTimer); pairAlignTimer = null; }
+  }
+
+  // 输入停顿 900ms 且内容变了才自动翻，避免每敲一个字就打一次接口
+  function pairSchedule() {
+    if (pairTimer) { clearTimeout(pairTimer); pairTimer = null; }
+    var text = (state.pair.input || '').trim();
+    if (!text) {
+      pairStop();
+      state.pair.result = '';
+      state.pair.err = '';
+      state.pair.loading = false;
+      state.pair.lastText = '';
+      paintPair();
+      return;
+    }
+    pairTimer = setTimeout(function () {
+      pairTimer = null;
+      if ((state.pair.input || '').trim() === state.pair.lastText) return;
+      pairRun();
+    }, 900);
+  }
+
+  // 互译页收到剪贴板新内容：自动填入左栏并翻译，不用再点「翻译」按钮。
+  // lastClip 去重：同一段不重复翻，翻译中不打断。
+  function autoTranslatePairClipboard(text) {
+    text = String(text || '').trim();
+    if (!text) return false;
+    if (text === state.pair.lastClip) return false;
+    if (state.pair.loading) return false;
+    state.pair.lastClip = text;
+    state.clipboard = text;
+    state.pair.input = text;
+    if (pairTimer) { clearTimeout(pairTimer); pairTimer = null; }
+    pairRun();
+    return true;
+  }
+
+  function paintPair() {
+    var p = state.pair;
+    var out = document.getElementById('pairOut');
+    if (out && !p.editing && !p.reversing) {
+      var keep = out.scrollTop;
+      var atBottom = (out.scrollHeight - keep - out.clientHeight) < 24;
+      out.innerHTML = pairOutHtml();
+      out.scrollTop = (p.loading || atBottom) ? out.scrollHeight : keep;
+    }
+    var pairEngineEl = document.getElementById('pairEngine');
+    if (pairEngineEl) pairEngineEl.textContent = p.engine || '';
+    var hint = document.getElementById('pairHint');
+    if (hint) hint.textContent = pairHintText();
+    var go = document.querySelector('.pair-go');
+    if (go) go.classList.toggle('busy', !!p.loading);
+    paintMirror();
+  }
+
+  // ---- 选区联动高亮 ----
+  // 按句末标点切句（小数点、缩写不切），返回 [{start,end}]
+  function pairSegments(text) {
+    var s = String(text || '');
+    var len = s.length;
+    var out = [];
+    var start = 0;
+    var stops = '。！？；…!?;.\n';
+    var closers = '\u201d\u2019\u0027\u0022\uff09\u0029\u3011\u005d\u300b';
+    for (var i = 0; i < len; i++) {
+      var ch = s.charAt(i);
+      if (stops.indexOf(ch) < 0) continue;
+      if (ch === '.') {
+        var pv = s.charAt(i - 1);
+        var nx = s.charAt(i + 1);
+        if (/[0-9]/.test(pv) && /[0-9]/.test(nx)) continue;
+        if (/[A-Za-z]/.test(pv) && /[A-Za-z]/.test(nx)) continue;
+      }
+      var end = i + 1;
+      while (end < len && closers.indexOf(s.charAt(end)) >= 0) end++;
+      while (end < len && (s.charAt(end) === ' ' || s.charAt(end) === '\t')) end++;
+      if (end > start) { out.push({ start: start, end: end }); start = end; }
+      i = end - 1;
+    }
+    if (start < len) out.push({ start: start, end: len });
+    if (!out.length) out.push({ start: 0, end: len });
+    return out;
+  }
+
+  // 左栏选区 → 右栏译文区间（句数相同一对一，不同按比例映射后吸附句子边界）
+  function pairHighlightRanges() {
+    var p = state.pair;
+    var ta = document.getElementById('pairInput');
+    if (!ta || !p.result) return [];
+    var val0 = String(ta.value || '');
+    var s0 = ta.selectionStart, e0 = ta.selectionEnd;
+    var sel0 = (s0 != null && e0 > s0) ? val0.slice(s0, e0).trim() : '';
+    if (p.align && p.alignKey === (sel0 + '\u0001' + p.result)) return [p.align];
+    var srcText = String(p.lastText || '');
+    if (!srcText) return [];
+    var s = ta.selectionStart;
+    var e = ta.selectionEnd;
+    if (s == null || e == null || e - s <= 0) return [];
+    var val = String(ta.value || '');
+    if (val && val !== srcText && val.length > 0) {
+      s = Math.round(s * srcText.length / val.length);
+      e = Math.round(e * srcText.length / val.length);
+    }
+    if (e <= s) return [];
+    var segs = pairSegments(srcText);
+    var i0 = -1, i1 = -1;
+    for (var k = 0; k < segs.length; k++) {
+      if (segs[k].end > s && segs[k].start < e) { if (i0 < 0) i0 = k; i1 = k; }
+    }
+    if (i0 < 0) return [];
+    var tSegs = pairSegments(p.result);
+    var n = segs.length, m = tSegs.length;
+    var j0, j1;
+    if (n === m) { j0 = i0; j1 = i1; }
+    else {
+      j0 = Math.floor(i0 * m / n);
+      j1 = Math.ceil((i1 + 1) * m / n) - 1;
+      if (j1 < j0) j1 = j0;
+      if (j0 < 0) j0 = 0;
+      if (j1 > m - 1) j1 = m - 1;
+    }
+    var ranges = [];
+    for (var t = j0; t <= j1; t++) ranges.push([tSegs[t].start, tSegs[t].end]);
+    return ranges;
+  }
+
+  function pairOutHtml() {
+    var p = state.pair;
+    if (p.err) return '<div class="err">' + esc(p.err) + '</div>';
+    if (!p.result) {
+      return p.loading ? '<span class="pair-empty">翻译中…</span>' : '<span class="pair-empty">译文会显示在这里</span>';
+    }
+    var text = p.result;
+    var ranges = pairHighlightRanges();
+    if (!ranges.length) return '<div class="pair-text">' + esc(text) + '</div>';
+    var html = '';
+    var pos = 0;
+    for (var i = 0; i < ranges.length; i++) {
+      var lo = Math.max(0, ranges[i][0]);
+      var hi = Math.min(text.length, ranges[i][1]);
+      if (hi <= pos) continue;
+      if (lo > pos) html += esc(text.slice(pos, lo));
+      html += '<mark class="pair-hl">' + esc(text.slice(Math.max(lo, pos), hi)) + '</mark>';
+      pos = hi;
+    }
+    if (pos < text.length) html += esc(text.slice(pos));
+    return '<div class="pair-text">' + html + '</div>';
+  }
+
+  // 只重画右栏（选区变化时调用，不动 textarea 焦点）
+  function pairSyncHl() {
+    var out = document.getElementById('pairOut');
+    if (!out) return;
+    var p = state.pair;
+    var ta = document.getElementById('pairInput');
+    var sel = '';
+    if (ta && ta.selectionStart != null && ta.selectionEnd > ta.selectionStart) {
+      sel = String(ta.value || '').slice(ta.selectionStart, ta.selectionEnd).trim();
+    }
+    var key = sel + '\u0001' + String(p.result || '');
+    // 先立即用句级高亮给反馈，再异步细化到词级
+    if (p.alignKey !== key) {
+      p.align = null;
+      p.alignKey = key;
+    }
+    var keep = out.scrollTop;
+    var atBottom = (out.scrollHeight - keep - out.clientHeight) < 24;
+    out.innerHTML = pairOutHtml();
+    out.scrollTop = (p.loading || atBottom) ? out.scrollHeight : keep;
+    if (!sel || !p.result || p.loading) return;
+    // 选中的就是完整一句时，句级映射已足够，不再问模型
+    var segs = pairSegments(String(p.lastText || ''));
+    var whole = false;
+    for (var i = 0; i < segs.length; i++) {
+      if (String(p.lastText).slice(segs[i].start, segs[i].end).trim() === sel) { whole = true; break; }
+    }
+    if (whole) return;
+    var cached = pairAlignCache[key];
+    if (cached) { p.align = cached; p.alignKey = key; pairSyncPaint(); return; }
+    if (pairAlignTimer) { clearTimeout(pairAlignTimer); pairAlignTimer = null; }
+    pairAlignTimer = setTimeout(function () {
+      pairAlignTimer = null;
+      pairAlignAsk(sel, key);
+    }, 450);
+  }
+
+  function pairSyncPaint() {
+    var out = document.getElementById('pairOut');
+    if (!out) return;
+    var keep = out.scrollTop;
+    var atBottom = (out.scrollHeight - keep - out.clientHeight) < 24;
+    out.innerHTML = pairOutHtml();
+    out.scrollTop = (state.pair.loading || atBottom) ? out.scrollHeight : keep;
+    paintMirror();
+  }
+
+  // 左栏镜像：textarea 文字照常显示，背后只透出高亮底色
+  function pairLeftHtml() {
+    var p = state.pair;
+    var text = String(p.lastText || p.input || '');
+    var r = p.leftRange;
+    if (!r || !p.leftKey) return esc(text);
+    var lo = Math.max(0, Math.min(r[0], text.length));
+    var hi = Math.max(lo, Math.min(r[1], text.length));
+    return esc(text.slice(0, lo)) + '<mark class="pair-hl">' + esc(text.slice(lo, hi)) + '</mark>' + esc(text.slice(hi));
+  }
+
+  function paintMirror() {
+    var m = document.getElementById('pairMirror');
+    if (!m) return;
+    m.innerHTML = pairLeftHtml();
+    var ta = document.getElementById('pairInput');
+    if (ta) m.scrollTop = ta.scrollTop;
+  }
+
+  // 右栏选区 → 左栏对应片段
+  function pairSyncRight() {
+    if (state.route !== 'pair') return;
+    var out = document.getElementById('pairOut');
+    var p = state.pair;
+    if (!out || !p.lastText) return;
+    var sel = window.getSelection ? window.getSelection() : null;
+    var txt = (sel && sel.toString) ? String(sel.toString()).trim() : '';
+    if (!txt || !sel.rangeCount || !out.contains(sel.anchorNode)) {
+      p.leftRange = null; p.leftKey = ''; paintMirror(); return;
+    }
+    var key = txt + '\u0001' + String(p.lastText);
+    if (p.leftKey === key && p.leftRange) { paintMirror(); return; }
+    var cached = pairAlignCacheR[key];
+    if (cached) { p.leftRange = cached; p.leftKey = key; paintMirror(); return; }
+    if (pairAlignTimerR) { clearTimeout(pairAlignTimerR); pairAlignTimerR = null; }
+    pairAlignTimerR = setTimeout(function () {
+      pairAlignTimerR = null;
+      pairAlignAskR(txt, key);
+    }, 450);
+  }
+
+  function pairAlignAskR(sel, key) {
+    var p = state.pair;
+    p.leftKey = key;
+    var model = pairEffectiveModel();
+    if (!model || !p.lastText) return;
+    if (pairAlignAbortR) { try { pairAlignAbortR.abort(); } catch (e) {} }
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    pairAlignAbortR = ctrl;
+    var prompt =
+      '原文：' + String(p.result || '') + '\n' +
+      '译文：' + String(p.lastText || '') + '\n' +
+      '原文里的「' + sel + '」对应译文中的哪一段？只输出译文中的那一段原文字符，不要引号、不要解释、不要重新翻译。若译文中没有对应内容，只输出：无';
+    var answer = '';
+    fetch(API + '/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: prompt, model: model, mode: 'alignR' }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (resp) {
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return readSSE(resp, function (pl) {
+        if (pl && pl.t === 'delta' && pl.text) answer += pl.text;
+      });
+    }).then(function () {
+      pairAlignAbortR = null;
+      var a = String(answer || '').trim().replace(/^[\"\'\u201c\u201d\u300c\u300d]+|[\"\'\u201c\u201d\u300c\u300d]+$/g, '');
+      if (!a || a === '无') return;
+      var src = String(p.lastText || '');
+      var idx = src.toLowerCase().indexOf(a.toLowerCase());
+      if (idx < 0) return;
+      if (p.leftKey === key) {
+        p.leftRange = [idx, idx + a.length];
+        pairAlignCacheR[key] = p.leftRange;
+        paintMirror();
+      }
+    }).catch(function (err) {
+      pairAlignAbortR = null;
+      if (err && err.name === 'AbortError') return;
+    });
+  }
+
+  // 让模型指出「原文片段 ↔ 译文片段」的精确对应，只高亮那一段
+  function pairAlignAsk(sel, key) {
+    var p = state.pair;
+    var model = pairEffectiveModel();
+    if (!model || !p.result) return;
+    if (pairAlignAbort) { try { pairAlignAbort.abort(); } catch (e) {} }
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    pairAlignAbort = ctrl;
+    var prompt =
+      '原文：' + String(p.lastText || '') + '\n' +
+      '译文：' + String(p.result || '') + '\n' +
+      '原文里的「' + sel + '」对应译文中的哪一段？只输出译文中的那一段原文字符，不要引号、不要解释、不要重新翻译。若译文中没有对应内容，只输出：无';
+    var answer = '';
+    fetch(API + '/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: prompt, model: model, mode: 'align' }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (resp) {
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return readSSE(resp, function (pl) {
+        if (pl && pl.t === 'delta' && pl.text) answer += pl.text;
+      });
+    }).then(function () {
+      pairAlignAbort = null;
+      var a = String(answer || '').trim().replace(/^[\"\'\u201c\u201d\u300c\u300d]+|[\"\'\u201c\u201d\u300c\u300d]+$/g, '');
+if (!a || a === '无') return;
+      var trans = String(p.result || '');
+      var idx = -1;
+      var lowT = trans.toLowerCase();
+      var lowA = a.toLowerCase();
+      idx = lowT.indexOf(lowA);
+      if (idx < 0) return; // 模型给了译文里没有的词，回退句级
+var range = [idx, idx + a.length];
+if (p.alignKey === key) {
+        p.align = range;
+        pairAlignCache[key] = range;
+        pairSyncPaint();
+      }
+    }).catch(function (err) {
+      pairAlignAbort = null;
+      if (err && err.name === 'AbortError') return;
+      // 查询失败就保持句级高亮，不打扰用户
+    });
+  }
+
+  function pairCopy() {
+    var text = state.pair.result || '';
+    if (!text) return;
+    try { navigator.clipboard.writeText(text); } catch (e) { postTray({ type: 'copy', text: text }); }
+  }
+
+  function pairRun() {
+    var p = state.pair;
+    var text = (p.input || '').trim();
+    if (!text) return;
+    var model = pairEffectiveModel();
+    if (!model) {
+      p.err = '请先在「智能面板 → 设置」里配置「文本翻译」的默认模型';
+      p.result = '';
+      p.loading = false;
+      paintPair();
+      return;
+    }
+    var target = pairTargetLang();
+    p.model = model;
+    p.ending = target;
+    p.lastText = text;
+    p.align = null;
+    p.alignKey = '';
+    p.leftRange = null;
+    p.leftKey = '';
+    pairAlignCache = {};
+    pairAlignCacheR = {};
+    p.err = '';
+    p.loading = true;
+    p.result = '';
+    paintPair();
+    pairStop();
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    pairAbort = ctrl;
+    var prompt = '把下面的内容翻译成' + (PAIR_PROMPT_NAME[target] || '中文') + '，只输出译文，不要解释：\n\n' + text;
+    fetch(API + '/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: prompt, model: model, task: 'translate', raw: text, target: (PAIR_PROMPT_NAME[target] || '中文'), forceLlm: !p.useFree }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (resp) {
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return readSSE(resp, function (pl) {
+        if (!pl) return;
+        if (pl.t === 'engine') {
+          p.engine = engineLabel(pl);
+          paintPair();
+        } else if (pl.t === 'delta' && pl.text) {
+          p.result += pl.text;
+          paintPair();
+        } else if (pl.t === 'error') {
+          p.err = String(pl.message || pl.error || '翻译失败');
+        } else if (pl.t === 'fallback') {
+          state.notice = String(pl.message || '已切换到兜底模型');
+          render();
+        }
+      });
+    }).then(function () {
+      p.loading = false;
+      pairAbort = null;
+      paintPair();
+    }).catch(function (err) {
+      p.loading = false;
+      pairAbort = null;
+      if (err && err.name === 'AbortError') { paintPair(); return; }
+      p.err = String((err && err.message) || err);
+      paintPair();
+    });
+  }
+
+
+  /* 当前页「换模型重新处理」工具条：翻译页含免费选项，其它页只列模型 */
+  function rerunBarHtml(kind) {
+    var isTr = (kind === 'translate');
+    var models = state.models || [];
+    if (!isTr && models.length === 0) return '<div class="rerun-none">未配置模型，请先在设置里添加</div>';
+    var opts = '';
+    if (isTr) opts += '<option value="__free__"' + (state.rerunFree ? ' selected' : '') + '>⚡ 免费翻译（MyMemory）</option>';
+    var cur = state.model;
+    for (var i = 0; i < models.length; i++) {
+      var m = models[i] || {};
+      var val = (m.provider || '') + '\u0001' + (m.id || '');
+      var on = (!isTr || !state.rerunFree) && cur && cur.provider === m.provider && cur.id === m.id;
+      opts += '<option value="' + esc(val) + '"' + (on ? ' selected' : '') + '>' + esc(m.name || ((m.provider || '') + ' / ' + (m.id || ''))) + '</option>';
+    }
+    return '<div class="rerun-bar"><span class="rerun-tag">本次使用</span>' +
+      '<select id="rerunModel">' + opts + '</select></div>';
+  }
+
+  // 用当前选中的模型重新处理当前页内容（翻译页重翻、其它页重新解释/总结/回答）
+  function rerunCurrent() {
+    if (state.loading) { if (currentAbort) { try { currentAbort.abort(); } catch (e) {} } state.loading = false; }
+    if (state.route === 'translate') {
+      state.translateResult = ''; state.error = ''; state.engineNote = '';
+      runTranslate();
+      return;
+    }
+    var idx = -1;
+    for (var i = state.messages.length - 1; i >= 0; i--) if (state.messages[i].role === 'user') { idx = i; break; }
+    if (idx < 0) return;
+    var userText = state.messages[idx].content;
+    state.messages = state.messages.slice(0, idx + 1);   // 丢掉旧回答，保留历史
+    var f = FEATURES.filter(function (x) { return x.key === state.route; })[0];
+    var prefix = (state.route === 'chat' || !f) ? '' : (f.prompt || '');
+    var payload = prefix ? (prefix + '\n\n' + userText) : userText;
+    state.messages.push({ role: 'assistant', content: '' });
+    state.loading = true; state.error = ''; pendingScrollBottom = true;
+    render();
+    streamChat(payload);
+  }
+
+  function footerHtml(opt) {
+    opt = opt || {};
+    var escIcon = state.loading ? '<span class="spinner" style="width:12px;height:12px"></span>' : ICONS.circleArrowLeft;
+    var left = '<button class="fa" data-act="esc">' + escIcon + '按 ESC ' + esc(opt.escAction || '关闭') + '</button>';
+    if (opt.nonHome) left += '<button class="fa" data-act="copyLast">' + ICONS.copy + '按 C 键复制</button>';
+    left += '<button class="fa" data-act="checkUpd" title="立即检查更新">' + ICONS.refresh + '检查更新</button>';
+    if (state.appVersion) left += '<span class="foot-ver" title="当前版本">v' + esc(state.appVersion) + '</span>';
+    left += briefNotice();   // right after version number
+    var pinCls = state.isPinned ? 'pinbtn pinned' : 'pinbtn';
+    return '<footer class="footer"><div class="footer-left">' + left + '</div>' +
+      '<div class="footer-right" style="display:flex;align-items:center">' +
+        (opt.showModel ? '<span class="foot-model" title="当前使用的模型">' + esc(opt.showModel) + '</span>' : '') +
+        (SPLIT_MODE ? '' : '<button class="setbtn" data-act="winMin" title="最小化到任务栏">' + ICONS.minimize + '</button>') +
+        '<button class="setbtn" data-act="settings" title="设置（模型 / 快捷键）">' + ICONS.settings + '</button>' +
+        '<button class="' + pinCls + '" data-act="pin" title="窗口置顶">' + ICONS.pin + '</button>' +
+      '</div></footer>';
+  }
+
+  /* ---------- 绑定 ---------- */
+  function bind() {
+    var input = document.getElementById('mainInput');
+    if (input) {
+      input.addEventListener('input', function (e) { state.input = e.target.value; });
+      input.addEventListener('keydown', onInputKey);
+      setTimeout(function () { try { input.focus(); } catch (e) {} }, 0);
+    }
+    var sel = document.getElementById('langSelect');
+    if (sel) {
+      sel.addEventListener('change', function (e) {
+        state.targetLang = e.target.value;
+        runTranslate();
+      });
+    }
+    // ---- 互译面板 ----
+    var pIn = document.getElementById('pairInput');
+    if (pIn) {
+      pIn.addEventListener('input', function (e) { state.pair.input = e.target.value; pairSchedule(); });
+      pIn.addEventListener('selectionchange', pairSyncHl);
+      pIn.addEventListener('select', pairSyncHl);
+      pIn.addEventListener('mouseup', function () { setTimeout(pairSyncHl, 0); });
+      pIn.addEventListener('keyup', pairSyncHl);
+  var pOutEl = document.getElementById('pairOut');
+  if (pOutEl) {
+    pOutEl.addEventListener('mouseup', function () { setTimeout(pairSyncRight, 0); });
+    pOutEl.addEventListener('keyup', function () { setTimeout(pairSyncRight, 0); });
+    pOutEl.addEventListener('focus', function () { state.pair.editing = true; });
+    pOutEl.addEventListener('input', function () {
+      var p = state.pair;
+      p.editing = true;
+      p.result = (pOutEl.innerText || '').replace(/\u00a0/g, ' ');
+      if (p.editTimer) clearTimeout(p.editTimer);
+      p.editTimer = setTimeout(function () { p.editTimer = null; pairReverseRun(); }, 900);
+    });
+    pOutEl.addEventListener('blur', function () {
+      state.pair.editing = false;
+      if (state.pair.editTimer) { clearTimeout(state.pair.editTimer); state.pair.editTimer = null; pairReverseRun(); }
+    });
+  }
+  document.addEventListener('selectionchange', function () {
+    if (state.route === 'pair') setTimeout(pairSyncRight, 0);
+  });
+      pIn.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+          e.preventDefault();
+          if (pairTimer) { clearTimeout(pairTimer); pairTimer = null; }
+          pairRun();
+        }
+      });
+    }
+    var pModel = document.getElementById('pairModel');
+    if (pModel) {
+      pModel.addEventListener('change', function (e) {
+        var v = String(e.target.value || '');
+        if (v === '__free__') {
+          state.pair.useFree = true;
+          state.pair.modelPicked = false;
+          state.pair.model = null;
+          try { localStorage.removeItem(PAIR_MODEL_KEY); } catch (err2) {}
+        } else {
+          state.pair.useFree = false;
+          state.pair.model = pairParseModel(v);
+          state.pair.modelPicked = true;
+          try { if (v) localStorage.setItem(PAIR_MODEL_KEY, v); } catch (err2) {}
+        }
+        pairRun();
+      });
+    }
+    var pCustom = document.querySelector('[data-act="pairCustom"]');
+    if (pCustom) {
+      pCustom.addEventListener('click', function () {
+        var inp = document.getElementById('pairModelCustom');
+        if (!inp) return;
+        inp.style.display = '';
+        inp.focus();
+      });
+    }
+    var pCustomInput = document.getElementById('pairModelCustom');
+    if (pCustomInput) {
+      pCustomInput.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var raw = String(pCustomInput.value || '').trim();
+        if (!raw) return;
+        var prov = '', id = raw, idx = raw.indexOf('/');
+        if (idx > 0) { prov = raw.slice(0, idx).trim(); id = raw.slice(idx + 1).trim(); }
+        if (!prov) { var d = modelForRoute('translate'); prov = d ? d.provider : 'custom'; }
+        if (!id) return;
+        state.pair.useFree = false;
+        state.pair.modelPicked = true;
+        state.pair.model = { provider: prov, id: id };
+        try { localStorage.setItem(PAIR_MODEL_KEY, prov + '\u0001' + id); } catch (err2) {}
+        pCustomInput.style.display = 'none';
+        pairRun();
+      });
+    }
+    var pPop = document.querySelector('.pair-pop');
+    if (pPop) {
+      Array.prototype.forEach.call(pPop.querySelectorAll('[data-lang]'), function (el) {
+        el.addEventListener('click', function () {
+          state.pair.target = el.getAttribute('data-lang') || 'auto';
+          state.pair.picker = false;
+          render();
+          pairRun();
+        });
+      });
+    }
+    var pCopyBtn = document.getElementById('pairCopyBtn');
+    if (pCopyBtn) pCopyBtn.addEventListener('click', pairCopy);
+    if (state.pair.picker) {
+      setTimeout(function () {
+        document.addEventListener('click', function closer(e) {
+          var wrap = document.querySelector('.pair-dropwrap');
+          if (wrap && e.target && wrap.contains(e.target)) return;
+          document.removeEventListener('click', closer);
+          state.pair.picker = false;
+          var pop = document.querySelector('.pair-pop');
+          if (pop && pop.parentNode) pop.parentNode.removeChild(pop);
+        });
+      }, 0);
+    }
+
+    var app = document.getElementById('app');
+    app.querySelectorAll('[data-act]').forEach(function (el) {
+      el.addEventListener('click', function () { doAction(el.getAttribute('data-act')); });
+    });
+    app.querySelectorAll('[data-feature]').forEach(function (el) {
+      el.addEventListener('click', function () { runFeature(el.getAttribute('data-feature')); });
+    });
+    // 无边框窗口拖动：按住面板任意空白处可拖动整个小窗（按钮/输入框等交互元素除外）
+    var rsel = document.getElementById('rerunModel');
+    if (rsel) rsel.addEventListener('change', function () {
+      var v = rsel.value;
+      if (v === '__free__') { state.rerunFree = true; }
+      else { state.rerunFree = false; state.model = pairParseModel(v); }
+      rerunCurrent();
+    });
+    // 拖动/缩放监听只绑一次：render() 每次重建 DOM 都会调用 bind()，
+    // 若不加守卫，document/window 上的监听会层层叠加，一次按下发出多条 resize 消息。
+    if (!window.__qaDragResizeBound) {
+      window.__qaDragResizeBound = true;
+    app.addEventListener('mousedown', function (e) {
+      var t = e.target;
+      if (!t) return;
+      if (e.button !== 0) return;
+      if (t.closest && t.closest('button,input,textarea,select,a,[data-feature],[data-act],.pair-out,.pair-l,.pair-r,.lang-out,.bubble,.md,.messages,.msg,.engine-tag,.typing,.err,.clip-text,.clip-inner,.shot-tip,.shot-empty,.shot-imgbox,.rerun-bar,.rerun-bar *')) return;
+      postTray({ type: 'drag' });
+    });
+
+    // 边缘缩放：窗口没有系统粗边框（否则会有一圈白色高光），
+    // 这里用鼠标靠近四边/四角时通知托盘进入系统缩放，既保留改大小又保持干净投影。
+    var EDGE = 28;
+    function edgeAt(e) {
+      var appEl = document.getElementById('app');
+      if (!appEl) return '';
+      var r0 = appEl.getBoundingClientRect();
+      var x = e.clientX, y = e.clientY;
+      // 贴着卡片边缘 28px 内即可触发缩放：加宽触发带，避免用户拖“可见边缘”时
+      // 鼠标实际落在窗口四周 40px 透明柔光区（那里被 HitTest 穿透，网页收不到事件）。
+      // 40px 是透明区上限，EDGE 必须 < 40，否则会伸进透明区导致收不到 mousedown。
+      if (x < r0.left - 6 || x > r0.right + 6 || y < r0.top - 6 || y > r0.bottom + 6) return '';
+      var l = x <= r0.left + EDGE, r = x >= r0.right - EDGE, t = y <= r0.top + EDGE, b = y >= r0.bottom - EDGE;
+      if (t && l) return 'topleft';
+      if (t && r) return 'topright';
+      if (b && l) return 'bottomleft';
+      if (b && r) return 'bottomright';
+      if (l) return 'left';
+      if (r) return 'right';
+      if (t) return 'top';
+      if (b) return 'bottom';
+      return '';
+    }
+    var CUR = { left: 'w-resize', right: 'w-resize', top: 'n-resize', bottom: 'n-resize', topleft: 'nw-resize', topright: 'ne-resize', bottomleft: 'sw-resize', bottomright: 'se-resize' };
+    document.addEventListener('mousemove', function (e) {
+      var ed = edgeAt(e);
+      document.body.style.cursor = ed ? CUR[ed] : '';
+    });
+    document.addEventListener('mousedown', function (e) {
+      if (e.button !== 0) return;
+      var ed = edgeAt(e);
+      if (!ed) return;
+      e.preventDefault();
+      e.stopPropagation();
+      postTray({ type: 'resize', edge: ed });
+    }, true);
+    window.addEventListener('mouseup', function () { document.body.style.cursor = ''; });
+    } // end of __qaDragResizeBound one-time guard
+  }
+
+  function doAction(act) {
+    if (act === 'shotCopy') {
+      var img = document.querySelector('.shot-img');
+      if (!img) return;
+      try {
+        var src0 = img.src.split(',')[1];
+        var bin = atob(src0);
+        var arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        var blob = new Blob([arr], { type: 'image/png' });
+        if (navigator.clipboard && navigator.clipboard.write) {
+          navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(function () {
+            state.toast = '已复制结果图'; render();
+          }).catch(function () { state.toast = '复制失败，请右键图片另存'; render(); });
+        } else {
+          postTray({ type: 'shotSave' });
+          state.toast = '已保存到程序目录'; render();
+        }
+      } catch (e) { state.toast = '复制失败'; render(); }
+      return;
+    }
+    if (act === 'shotAgain') { runFeature('screenshot'); return; }
+    if (act === 'closeNotice') { state.notice = ''; render(); return; }
+    if (act === 'checkUpd') {
+      if (state.upd && state.upd.busy) return;
+      state.toast = '正在检查更新…';
+      render();
+      fetch(API + '/update-check', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.hasUpdate) {
+          state.toast = '';
+          state.upd = { version: d.version || '', notes: d.notes || '', forced: !!(d.mustUpdate || d.force), busy: false, msg: '' };
+          render();
+        } else {
+          state.toast = '已是最新版本 v' + (state.appVersion || '');
+          render();
+          setTimeout(function () { state.toast = ''; render(); }, 2200);
+        }
+      }).catch(function (e) {
+        state.toast = '检查更新失败：' + e;
+        render();
+        setTimeout(function () { state.toast = ''; render(); }, 2600);
+      });
+      return;
+    }
+    if (act === 'updNow') {
+      if (!state.upd || state.upd.busy) return;
+      state.upd.busy = true; state.upd.msg = '正在下载安装，请稍候…';
+      render();
+      fetch(API + '/update-install', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.ok) {
+          state.upd.msg = '安装完成，程序即将自动重启…';
+          render();
+          setTimeout(function () { postTray({ type: 'exitForUpdate' }); }, 900);
+        } else {
+          state.upd.busy = false; state.upd.msg = '更新失败：' + ((d && d.error) || '未知错误');
+          render();
+        }
+      }).catch(function (e) {
+        state.upd.busy = false; state.upd.msg = '更新失败：' + e;
+        render();
+      });
+      return;
+    }
+    if (act === 'updLater') {
+      if (!state.upd || state.upd.busy) return;
+      postTray({ type: 'updateLater' });   // 让宿主排一个「第二天再提示」
+      state.upd = null;
+      render();
+      return;
+    }
+    if (act === 'mixZh' || act === 'mixEn') {
+      state.targetLang = (act === 'mixZh') ? '中文' : '英文';
+      state.mixPick = false;
+      runTranslate(); return;
+    }
+    if (act === 'winMin') { postTray({ type: 'minimize' }); return; }
+    if (act === 'esc') { handleEsc(); return; }
+    if (act === 'settings') { postTray({ type: 'settings' }); return; }
+    if (act === 'clearClip') { state.clipboard = ''; state.selectedIndex = -1; render(); return; }
+    if (act === 'pin') { state.isPinned = !state.isPinned; postTray({ type: 'pin', value: state.isPinned ? '1' : '0' }); render(); return; }
+    if (act === 'copyLast') { copyLast(); return; }
+    if (act === 'pairPick') { state.pair.picker = !state.pair.picker; render(); return; }
+    if (act === 'pairGo') { pairRun(); return; }
+    if (act === 'pairSplit') {
+      try { localStorage.setItem('dsh-qa-split-state', JSON.stringify({ pair: state.pair })); } catch (e) {}
+      postTray({ type: 'split' });
+      return;
+    }
+    if (act === 'pairMinimize') { postTray({ type: 'minimize' }); return; }
+    if (act === 'pairClose') { postTray({ type: 'closeWindow' }); return; }
+  }
+
+  function onInputKey(e) {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      if (state.loading) return;
+      if (state.route === 'home') {
+        var txt0 = requestText();
+        if (txt0) runFeature(state.selectedIndex >= 0 ? FEATURES[state.selectedIndex].key : 'chat');
+      } else if (state.route === 'chat') {
+        sendChat();
+      }
+    } else if (e.key === 'Backspace') {
+      if ((state.input || '').length === 0) { state.clipboard = ''; render(); }
+    } else if (e.key === 'ArrowUp' && state.route === 'home') {
+      e.preventDefault();
+      state.selectedIndex = state.selectedIndex <= 0 ? FEATURES.length - 1 : state.selectedIndex - 1;
+      render();
+    } else if (e.key === 'ArrowDown' && state.route === 'home') {
+      e.preventDefault();
+      state.selectedIndex = state.selectedIndex < 0 || state.selectedIndex >= FEATURES.length - 1 ? 0 : state.selectedIndex + 1;
+      render();
+    } else if (e.key === 'Escape') {
+      handleEsc();
+    }
+  }
+
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { handleEsc(); return; }
+    if (e.key === 'c' && state.route !== 'home' && !state.loading) { copyLast(); return; }
+  });
+
+  function handleEsc() {
+    if (SPLIT_MODE) { postTray({ type: 'close' }); return; }
+    if (state.route === 'pair') {
+      if (state.pair.picker) { state.pair.picker = false; render(); return; }
+      if (state.pair.loading) { pairStop(); state.pair.loading = false; paintPair(); return; }
+      state.route = 'home';
+      state.pair.result = '';
+      state.pair.err = '';
+      state.pair.picker = false;
+      render();
+      return;
+    }
+    if (state.loading) { stopStream(); return; }
+    if (state.route === 'home') { postTray({ type: 'close' }); return; }
+    state.route = 'home'; state.messages = []; state.error = ''; state.translateResult = ''; state.selectedIndex = -1; render();
+  }
+
+  function lastAssistant() {
+    for (var i = state.messages.length - 1; i >= 0; i--) if (state.messages[i].role === 'assistant') return state.messages[i];
+    return null;
+  }
+  function copyLast() {
+    if (state.route === 'pair') { pairCopy(); return; }
+    var m = lastAssistant();
+    var text = m ? m.content : (state.translateResult || '');
+    if (!text) return;
+    try { navigator.clipboard.writeText(text); } catch (e) { postTray({ type: 'copy', text: text }); }
+  }
+
+  /* ---------- 动作执行 ---------- */
+  function runFeature(key) {
+    var f = FEATURES.filter(function (x) { return x.key === key; })[0];
+    if (!f) return;
+    var text = requestText();
+    if (!text && key !== 'pair' && key !== 'screenshot') {
+      // 内容还没到（剪贴板读得慢，或用户点得比注入快）：主动向托盘要一次剪贴板，拿到后自动继续。
+      state.pendingFeature = key;
+      postTray({ type: 'getClipboard' });
+      return;
+    }
+    if (key === 'screenshot') {
+      state.route = 'screenshot';
+      state.screenshotBusy = true;
+      state.screenshotImage = '';
+      state.error = '';
+      render();
+      postTray({ type: 'screenshot' });
+      return;
+    }
+    if (key === 'translate') {
+      state.model = modelForRoute('translate');
+      if (!state.model) { needModelError('translate'); render(); return; }
+      state.route = 'translate';
+      state.rerunFree = false;
+      state.lastClipForTranslate = text;   // 本次翻译源，避免随后同名 clipboard 消息重复触发
+      state.translateResult = '';
+      state.error = '';
+      render();
+      runTranslate();
+      return;
+    }
+    if (key === 'pair') {
+      state.route = 'pair';
+      state.pair.input = text;
+      state.pair.result = '';
+      state.pair.err = '';
+      state.pair.picker = false;
+      if (!state.pair.useFree && !state.pair.model) state.pair.model = pairSavedModel() || modelForRoute('translate');
+      render();
+      pairRun();
+      return;
+    }
+    state.model = modelForRoute('others');
+    if (!state.model) { needModelError('others'); render(); return; }
+    state.rerunFree = false;
+    state.route = (key === 'chat') ? 'chat' : key;
+    // 聊天由 sendChat 统一拼「剪贴板 + 输入」，这里留空，避免同一句话被塞进历史两次
+    state.messages = (key === 'chat') ? [] : [{ role: 'user', content: text }];
+    state.error = '';
+    render();
+    sendChat(key === 'chat' ? null : f.prompt);
+  }
+
+  function sendChat(prefixPrompt) {
+    if (state.loading) return;
+    if (!state.model) state.model = modelForRoute('others');
+    if (!state.model) { needModelError('others'); state.loading = false; render(); return; }
+    var text;
+    if (state.route === 'chat' && state.messages.length === 0) {
+      text = requestText();
+      if (!text) return;
+      state.messages = [{ role: 'user', content: text }];
+    } else if (state.route === 'chat') {
+      text = (state.input || '').trim();
+      if (!text) return;
+      state.messages.push({ role: 'user', content: text });
+      state.input = '';
+    }
+    var userText = state.messages[state.messages.length - 1].content;
+    var payloadText = prefixPrompt ? (prefixPrompt + '\n\n' + userText) : userText;
+
+    state.messages.push({ role: 'assistant', content: '' });
+    state.loading = true;
+    state.error = '';
+    pendingScrollBottom = true;
+    render();
+    streamChat(payloadText);
+  }
+
+  /* ---------- 右栏编辑 → 左栏反译（完全互译） ---------- */
+  function qaDetectLangKind(text) {
+    var s = String(text || ''), cjk = 0, latin = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 0x4e00 && c <= 0x9fff) cjk++;
+      else if ((c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a)) latin++;
+    }
+    if (!cjk && !latin) return 'zh';
+    var r = cjk / (cjk + latin);
+    if (cjk > 0 && latin > 0 && r > 0.12 && r < 0.88) return 'mix';
+    return r >= 0.5 ? 'zh' : 'en';
+  }
+
+  function pairReverseRun() {
+    var p = state.pair;
+    var out = document.getElementById('pairOut');
+    if (!out) return;
+    var edited = (out.innerText || '').replace(/\u00a0/g, ' ').trim();
+    if (!edited) return;
+    var model = pairEffectiveModel();
+    if (!model) { p.err = '请先在设置里配置「文本翻译」模型'; paintPair(); return; }
+    var revCode = (pairDetectLang(p.lastText || p.input || '') === 'en') ? 'zh' : 'en';
+    var hint = document.getElementById('pairHint');
+    p.result = edited;
+    p.reversing = true;
+    p.err = '';
+    if (hint) hint.textContent = '正在把右侧修改反译到左侧…';
+    var go = document.querySelector('.pair-go');
+    if (go) go.classList.add('busy');
+    if (p.editAbort) { try { p.editAbort.abort(); } catch (e) {} }
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    p.editAbort = ctrl;
+    var acc = '';
+    var prompt = '把下面的内容翻译成' + (PAIR_PROMPT_NAME[revCode] || '中文') + '，只输出译文，不要解释：\n\n' + edited;
+    function setLeft(v) {
+      p.input = v;
+      var ta = document.getElementById('pairInput');
+      if (ta) ta.value = v;
+    }
+    fetch(API + '/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: prompt, model: model, task: 'translate', raw: edited, target: (PAIR_PROMPT_NAME[revCode] || '中文'), forceLlm: !p.useFree }),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (resp) {
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return readSSE(resp, function (pl) {
+        if (!pl) return;
+        if (pl.t === 'engine') {
+          p.engine = engineLabel(pl);
+          paintPair();
+        } else if (pl.t === 'delta' && pl.text) { acc += pl.text; setLeft(acc); }
+        else if (pl.t === 'error') p.err = String(pl.message || pl.error || '反译失败');
+        else if (pl.t === 'fallback') { state.notice = String(pl.message || '已切换到兜底模型'); render(); }
+      });
+    }).then(function () {
+      p.editAbort = null;
+      p.reversing = false;
+      p.editing = false;
+      if (acc) { p.input = acc; p.lastText = edited; }
+      paintPair();
+    }).catch(function (err) {
+      p.editAbort = null;
+      p.reversing = false;
+      if (err && err.name === 'AbortError') { paintPair(); return; }
+      p.err = String((err && err.message) || err);
+      paintPair();
+    });
+  }
+
+  // 停在单栏翻译页时，热键唤起会重读剪贴板并推来新内容；自动识别并重翻，不用退出再进来。
+  // lastClipForTranslate 去重：同一段内容不重复翻，翻译中也不打断。
+  function autoTranslateClipboard(text) {
+    text = String(text || '').trim();
+    if (!text) return false;
+    if (text === state.lastClipForTranslate) return false;
+    if (state.loading) return false;
+    state.lastClipForTranslate = text;
+    state.clipboard = text;
+    state.input = '';   // 翻译页以纯剪贴板为准，别把首页旧输入拼进来
+    if (!state.model) state.model = modelForRoute('translate');
+    if (!state.model) { needModelError('translate'); render(); return true; }
+    runTranslate();
+    return true;
+  }
+
+  function runTranslate() {
+    if (!state.model) state.model = modelForRoute('translate');
+    if (!state.model) { needModelError('translate'); state.loading = false; render(); return; }
+    var text = requestText();
+    if (!text) { state.loading = false; render(); return; }
+    var target = state.targetLang;
+    if (target === '自动识别') {
+      var kind = qaDetectLangKind(text);
+      if (kind === 'mix') {
+        state.mixPick = true;
+        state.loading = false;
+        state.autoHint = '中英混合，请选择翻译方向';
+        render();
+        return;
+      }
+      target = (kind === 'zh') ? '英文' : '中文';
+      state.autoHint = (kind === 'zh' ? '中文 → 英文' : '英文 → 中文');
+    } else {
+      state.autoHint = '';
+    }
+    state.mixPick = false;
+    state.loading = true;
+    state.translateResult = '';
+    state.error = '';
+    render();
+    var prompt = '把下面的内容翻译成' + target + '，只输出译文，不要解释：\n\n' + text;
+    streamTranslate(prompt);
+  }
+
+  /* ---------- 流式 ---------- */
+  var currentAbort = null;
+
+  // 把整段对话一起发给后端。只发最后一句会丢上下文：追问「这是什么」时模型不知道指什么，
+  // 就会回「你似乎没有提供具体内容 / 你似乎上传了一张图片」这种答非所问的话。
+  function historyMessages(lastText) {
+    var src = state.messages || [];
+    var lastUser = -1;
+    for (var i = 0; i < src.length; i++) if (src[i].role === 'user') lastUser = i;
+    var out = [];
+    for (var j = 0; j < src.length; j++) {
+      var m = src[j], c = String(m.content || '');
+      if (m.role === 'assistant' && !c) continue;   // 末尾那句空的占位气泡不算
+      // 最后一条 user 用 lastText（可能带了功能前缀提示词），前面的原样保留
+      out.push({ role: m.role, content: (j === lastUser ? lastText : c) });
+    }
+    if (lastUser < 0) out.push({ role: 'user', content: lastText });
+    return out;
+  }
+
+  function streamChat(text) {
+    var ctrl = new AbortController();
+    currentAbort = ctrl;
+    startWaitHint(state.model);
+    fetch(API + '/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text, messages: historyMessages(text), model: state.model }),
+      signal: ctrl.signal
+    }).then(function (resp) {
+      if (!resp.ok || !resp.body) throw new Error('HTTP ' + resp.status);
+      return readSSE(resp, function (payload) {
+        if (payload.t === 'delta') {
+          stopWaitHint(true);
+          var last = state.messages[state.messages.length - 1];
+          last.content += payload.text || '';
+          updateAssistantBubble(last.content);
+        } else if (payload.t === 'fallback') {
+          stopWaitHint(false);
+          state.notice = String(payload.message || '已切换到兜底模型');
+          render();
+        } else if (payload.t === 'model' && payload.model) {
+          state.model = payload.model;
+          try { localStorage.setItem('dsh-qa-model', payload.model.provider + '\u0001' + payload.model.id); } catch (e) {}
+        } else if (payload.t === 'error') {
+          state.error = payload.message || '出错了';
+        }
+      });
+    }).then(function () {
+      stopWaitHint(false);
+      state.loading = false; currentAbort = null; render();
+    }).catch(function (err) {
+      stopWaitHint(false);
+      if (err && err.name === 'AbortError') { state.loading = false; render(); return; }
+      state.loading = false; state.error = String(err && err.message || err); currentAbort = null; render();
+    });
+  }
+
+  // 从「把下面的内容翻译成X，只输出译文，不要解释：\n\n原文」里剥出原文和目标语言，给免费引擎用
+  function freeRawFromPrompt(p) {
+    var i = String(p || '').indexOf('\n\n');
+    return i < 0 ? String(p || '') : String(p).slice(i + 2);
+  }
+  function freeTargetFromPrompt(p) {
+    var m = /^把下面的内容翻译成(.+?)，只输出译文/.exec(String(p || ''));
+    return m ? m[1] : '中文';
+  }
+
+  function streamTranslate(text) {
+    var ctrl = new AbortController();
+    currentAbort = ctrl;
+    startWaitHint(state.model);
+    var rawForFree = freeRawFromPrompt(text);
+    var targetForFree = freeTargetFromPrompt(text);
+    fetch(API + '/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text, model: state.model, task: 'translate', raw: rawForFree, target: targetForFree, forceLlm: !state.rerunFree }),
+      signal: ctrl.signal
+    }).then(function (resp) {
+      if (!resp.ok || !resp.body) throw new Error('HTTP ' + resp.status);
+      return readSSE(resp, function (payload) {
+        if (payload.t === 'engine') {
+          state.engineNote = engineLabel(payload);
+          render();
+        } else if (payload.t === 'delta') {
+          stopWaitHint(true);
+          state.translateResult += payload.text || '';
+          var out = document.querySelector('.lang-out');
+          if (out) out.textContent = state.translateResult;
+        } else if (payload.t === 'fallback') {
+          stopWaitHint(false);
+          state.notice = String(payload.message || '已切换到兜底模型');
+          render();
+        } else if (payload.t === 'model' && payload.model) {
+          state.model = payload.model;
+          try { localStorage.setItem('dsh-qa-model', payload.model.provider + '\u0001' + payload.model.id); } catch (e) {}
+        } else if (payload.t === 'error') {
+          state.error = payload.message || '出错了';
+        }
+      });
+    }).then(function () {
+      state.loading = false; currentAbort = null; render();
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') { state.loading = false; render(); return; }
+      state.loading = false; state.error = String(err && err.message || err); currentAbort = null; render();
+    });
+  }
+
+  function stopStream() {
+    if (currentAbort) { try { currentAbort.abort(); } catch (e) {} }
+    state.loading = false; currentAbort = null; render();
+  }
+
+  function readSSE(resp, onPayload) {
+    var reader = resp.body.getReader();
+    var decoder = new TextDecoder('utf-8');
+    var buffer = '';
+    function pump() {
+      return reader.read().then(function (r) {
+        if (r.done) { onPayload({ t: '__done' }); return; }
+        buffer += decoder.decode(r.value, { stream: true });
+        var idx;
+        while ((idx = buffer.indexOf('\n\n')) >= 0) {
+          var chunk = buffer.slice(0, idx);
+          buffer = buffer.slice(idx + 2);
+          chunk.split('\n').forEach(function (line) {
+            if (line.indexOf('data:') === 0) {
+              try { onPayload(JSON.parse(line.slice(5).trim())); } catch (e) {}
+            }
+          });
+        }
+        return pump();
+      });
+    }
+    return pump();
+  }
+
+  function updateAssistantBubble(text) {
+    var box = document.querySelector('.messages');
+    var follow = true;
+    if (box) follow = (box.scrollHeight - box.scrollTop - box.clientHeight) < 72;
+    var list = document.querySelectorAll('.msg.assistant .bubble');
+    var last = list[list.length - 1];
+    if (last) last.innerHTML = '<div class="md">' + mdToHtml(text) + '</div>';
+    if (box && follow) box.scrollTop = box.scrollHeight;
+  }
+
+  /* ---------- 托盘通信 ---------- */
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener('message', function (e) {
+      var m = e.data || {};
+      if (m.type === 'clipboard') {
+        var clipText = String(m.text || '').trim();
+        state.clipboard = clipText;
+        if (state.route === 'home') render();
+        if (state.route === 'translate' && autoTranslateClipboard(clipText)) return;
+        if (state.route === 'pair' && autoTranslatePairClipboard(clipText)) return;
+        if (state.pendingFeature) {
+          var pf = state.pendingFeature;
+          state.pendingFeature = null;
+          if (state.clipboard) runFeature(pf);
+        }
+      } else if (m.type === 'show') {
+        // 唤起时保留现场：不清空任何路由/记录，只有按 ESC 或点返回才回首页。
+        if (typeof m.text === 'string' && m.text.trim()) state.clipboard = m.text.trim();
+      } else if (m.type === 'screenshotResult') {
+        state.screenshotBusy = false;
+        state.screenshotImage = String(m.image || '');
+        state.route = 'screenshot';
+        render();
+      } else if (m.type === 'screenshotError') {
+        state.screenshotBusy = false;
+        state.screenshotImage = '';
+        state.error = String(m.text || '翻译失败');
+        render();
+      } else if (m.type === 'screenshotCanceled') {
+        state.screenshotBusy = false;
+        render();
+      } else if (m.type === 'goHome') {
+        // 截图翻译是独立浮窗：面板下次热键调出回主页，不留在二级页
+        stopStream(); state.route = 'home'; state.error = ''; state.screenshotImage = ''; render();
+      } else if (m.type === 'updatePrompt') {
+        state.upd = { version: m.version || '', notes: m.notes || '', forced: !!m.forced, busy: false, msg: '' };
+        render();
+      } else if (m.type === 'merge') {
+        state.route = 'pair';
+        pairRestoreSplit();
+        render();
+      } else if (m.type === 'focus') {
+        var inp = document.getElementById('mainInput');
+        if (inp) try { inp.focus(); } catch (e) {}
+      }
+    });
+    postTray({ type: 'ready' });
+    postTray({ type: 'getClipboard' });
+  }
+
+  /* 浏览器里预览/调试用：没有 WebView2 宿主时，用 window.postMessage 或 ?clip= 注入 */
+  if (!(window.chrome && window.chrome.webview)) {
+    window.addEventListener('message', function (e) {
+      var m = e.data || {};
+      if (!m || !m.type) return;
+      if (m.type === 'clipboard') { var clipText = String(m.text || '').trim(); state.clipboard = clipText; if (state.route === 'home') render(); if (state.route === 'translate' && autoTranslateClipboard(clipText)) return; if (state.route === 'pair' && autoTranslatePairClipboard(clipText)) return; if (state.pendingFeature) { var pf2 = state.pendingFeature; state.pendingFeature = null; if (state.clipboard) runFeature(pf2); } }
+      else if (m.type === 'show') {
+        if (typeof m.text === 'string' && m.text.trim()) state.clipboard = m.text.trim();
+      }
+      else if (m.type === 'screenshotResult') { state.screenshotBusy = false; state.screenshotImage = String(m.image || ''); state.route = 'screenshot'; render(); }
+      else if (m.type === 'screenshotError') { state.screenshotBusy = false; state.screenshotImage = ''; state.error = String(m.text || '翻译失败'); render(); }
+      else if (m.type === 'screenshotCanceled') { state.screenshotBusy = false; render(); }
+      else if (m.type === 'goHome') { stopStream(); state.route = 'home'; state.error = ''; state.screenshotImage = ''; render(); }
+      else if (m.type === 'updatePrompt') { state.upd = { version: m.version || '', notes: m.notes || '', forced: !!m.forced, busy: false, msg: '' }; render(); }
+      else if (m.type === 'merge') { state.route = 'pair'; pairRestoreSplit(); render(); }
+      else if (m.type === 'focus') { var inp = document.getElementById('mainInput'); if (inp) try { inp.focus(); } catch (e2) {} }
+    });
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get('clip')) state.clipboard = String(q.get('clip')).trim();
+    } catch (e3) {}
+  }
+
+  /* ---------- 初始化 ---------- */
+  function loadCfgAndModels() {
+    fetch(API + '/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (data) {
+      if (data && data.ok) {
+        var src = data.config ? data.config : data;
+        state.cfg = {
+          translateModel: src.translateModel || null,
+          defaultModel: src.defaultModel || null
+        };
+        if (data.models) state.models = data.models;
+      }
+    }).catch(function () {}).then(function () {
+      return fetch(API + '/models').then(function (r) { return r.json(); }).then(function (data) {
+        if (data && data.ok) {
+          state.models = data.models || [];
+          // 拆分出来的独立窗口直接从 pair 页启动，原来只给 home 重绘，导致永远停在
+          // 首次渲染的空模型状态（顶部显示「暂无可用模型」）。这里对 home / pair 都重绘，
+          // 并在重绘后把左栏输入框的焦点与光标位置还原，避免打断正在输入的用户。
+          if (state.route === 'home' || state.route === 'pair') {
+            var keepFocus = ''; var keepS = null; var keepE = null;
+            try {
+              var ae = document.activeElement;
+              if (ae && ae.id === 'pairInput') { keepFocus = 'pairInput'; keepS = ae.selectionStart; keepE = ae.selectionEnd; }
+            } catch (eFocus) {}
+            render();
+            if (keepFocus === 'pairInput') {
+              var taBack = document.getElementById('pairInput');
+              if (taBack) { try { taBack.focus(); taBack.setSelectionRange(keepS, keepE); } catch (eSel) {} }
+            }
+          }
+        }
+      });
+    }).catch(function () {});
+  }
+  loadCfgAndModels();
+  fetch(API + '/ping', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    if (d && d.version && String(d.version) !== state.appVersion) { state.appVersion = String(d.version); render(); }
+  }).catch(function () {});
+
+  render();
+})();
+</script>
+</body>
+</html>
