@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>智能面板 · 设置</title>
+<style>
+  :root{
+    --fg:#1f2328; --muted:#6b7280; --line:rgba(0,0,0,.10); --bg:#f6f7f9;
+    --card:#fff; --accent:#6d5bf6; --accent-soft:rgba(109,91,246,.10);
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans",Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  html{background:transparent;overflow:hidden}
+  html::-webkit-scrollbar{width:0;height:0;display:none}
+  body{
+    font-family:var(--font); color:var(--fg); font-size:13px;
+    background:transparent;              /* 关键：body 不能有背景，否则会被提升去铺满整个窗口画布，形成白底板 */
+    margin:0; height:100%; width:100%; padding:0; overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* 白色卡片与投影只画在这一层，四周 40px 完全透明，投影才能透出去 */
+  #app{
+    position:absolute; left:40px; top:40px; right:40px; bottom:40px;
+    background:#fff; border-radius:16px;
+    box-shadow:0 8px 26px rgba(15,23,42,.13), 0 2px 9px rgba(15,23,42,.07);
+    padding:0 18px 96px; overflow-y:auto;
+    scrollbar-width:none;
+  }
+  #app::-webkit-scrollbar{width:0;height:0}
+  h1{font-size:16px;font-weight:650;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:12px;margin-top:4px}
+  .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;position:sticky;top:0;z-index:9;background:#fff;padding:16px 0 12px;border-bottom:1px solid var(--line);border-radius:16px 16px 0 0}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 13px;font-size:12.5px;cursor:pointer;color:var(--fg);transition:.15s;white-space:nowrap}
+  .btn:hover{background:#f3f3f5}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{filter:brightness(1.05)}
+  .btn.danger{color:#c0392b;border-color:rgba(192,57,43,.25);background:#fff}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 15px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .card h2{font-size:13px;font-weight:620;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .tag{font-size:11px;color:var(--accent);background:var(--accent-soft);padding:2px 7px;border-radius:6px;font-weight:500}
+  .row{display:flex;gap:10px;margin-bottom:9px}
+  .row > label{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+  .row > label span{color:var(--muted);font-size:11.5px}
+  input[type=text],input[type=password],textarea,select{
+    width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px;font-family:inherit;
+    background:#fff;color:var(--fg);outline:none;transition:.15s;
+  }
+  input:focus,textarea:focus,select:focus{border-color:rgba(109,91,246,.55);box-shadow:0 0 0 3px rgba(109,91,246,.10)}
+  textarea{resize:vertical;min-height:64px;line-height:1.5;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}
+  .hint{color:var(--muted);font-size:11.5px;line-height:1.55}
+  .providers-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .bad{color:#c0392b;font-size:12px;margin-top:6px}
+  .ok{color:#177245;font-size:12px;margin-top:6px}
+  .footer{position:fixed;left:40px;right:40px;bottom:40px;background:rgba(255,255,255,.96);backdrop-filter:blur(12px);border-top:1px solid var(--line);border-radius:0 0 16px 16px;padding:11px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .switches{display:flex;flex-wrap:wrap;gap:14px;margin-top:4px}
+  .switches label{display:flex;align-items:center;gap:6px;color:var(--fg);font-size:12.5px;cursor:pointer}
+  .empty{color:var(--muted);text-align:center;padding:18px;font-size:12.5px}
+  @keyframes qaFlash{0%{box-shadow:0 0 0 3px rgba(109,91,246,.45);border-color:rgba(109,91,246,.65)}100%{box-shadow:0 0 0 0 rgba(109,91,246,0);border-color:var(--line)}}
+  .card.flash{animation:qaFlash 1.2s ease-out 2}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <div style="display:flex;align-items:flex-start;gap:10px">
+      <button class="btn" id="btnBack" title="返回面板（不保存改动）" style="padding:5px 11px;line-height:1;font-size:15px">←</button>
+      <div>
+      <h1>智能面板 · 设置</h1>
+      <div class="sub">这是一个独立的 Windows 程序，模型和 API Key 都保存在本机，不依赖 DSH。</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn" id="btnImport">从 DSH 一键导入</button>
+      <button class="btn" id="btnReload">刷新</button>
+      <button class="btn" id="btnClose">关闭</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>功能使用的模型</h2>
+    <div class="row">
+      <label><span>回答此问题 / 内容总结 / 解释说明（共用）</span><select id="selDefault"></select></label>
+      <label><span>文本翻译（单独）</span><select id="selTranslate"></select></label>
+      <label><span>翻译引擎</span><select id="selEngine"><option value="free-first">免费优先（快，失败自动换大模型）</option><option value="llm">仅大模型（最准）</option><option value="free">仅免费</option></select></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label><span>兜底模型 1（翻译失败时依次尝试）</span><select id="selFb1"></select></label>
+      <label><span>兜底模型 2</span><select id="selFb2"></select></label>
+      <label><span>兜底模型 3</span><select id="selFb3"></select></label>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+      <button class="btn" id="btnTest">测试默认模型</button>
+      <span class="hint" id="testMsg"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>呼出与行为</h2>
+    <div class="row">
+      <label><span>全局快捷键（例：Ctrl+E、Ctrl+Shift+Space、Ctrl+Alt+K、Alt+F1）</span><input type="text" id="hotkey" placeholder="Ctrl+E" /></label>
+    </div>
+    <div class="switches">
+      <label><input type="checkbox" id="readClipboard" /> 调出面板时自动读取剪贴板内容</label>
+      <label><input type="checkbox" id="closeOnBlur" /> 点击别处自动收起</label>
+      <label><input type="checkbox" id="autostart" /> 开机自动启动</label>
+    </div>
+  </div>
+
+  <div class="card" id="cardWechat">
+    <h2>截屏翻译 · 微信引擎 <span class="tag" id="wxBadge">检测中…</span></h2>
+    <div class="hint" style="margin-bottom:8px">截屏翻译借用电脑里已安装的<b>微信电脑版</b>来认字（离线、准确）。程序会自动在注册表、各磁盘里找它；换台电脑一般能直接找到。</div>
+    <div id="wxDetect" class="hint" style="margin-bottom:8px">正在检测本机微信…</div>
+    <div class="row" style="margin-bottom:6px">
+      <label><span>微信路径（自动找不到时手动指定，可填微信安装目录或 wxocr.dll 文件）</span><input type="text" id="wechatDir" placeholder="留空＝自动查找，例如 <SOFT_DIR>\Weixin 或 <PROGRAM_FILES>\Tencent\Weixin" /></label>
+    </div>
+    <div class="hint" id="wxGuide" style="display:none;margin-bottom:8px;line-height:1.7"></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button class="btn" id="btnWxProbe">重新检测</button>
+      <span class="hint" id="wxProbeMsg"></span>
+    </div>
+  </div>
+
+  <div class="card" id="cardUpdate">
+    <h2>检查更新</h2>
+    <div class="hint" style="margin-bottom:8px">当前版本 v<span id="curVer">—</span>　更新通道：公开仓库匿名下载，不需要登录。</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button class="btn" id="btnCheckUpdate">检查更新</button>
+      <button class="btn primary" id="btnInstallUpdate" style="display:none">立即更新并重启</button>
+      <span class="hint" id="updMsg"></span>
+    </div>
+    <div class="hint" id="updNotes" style="margin-top:8px;white-space:pre-wrap;display:none"></div>
+  </div>
+  <div class="card">
+    <div class="providers-head">
+      <h2>模型服务商 <span class="tag" id="provCount">0</span></h2>
+      <button class="btn" id="btnAdd">+ 添加服务商</button>
+    </div>
+    <div class="hint" style="margin-bottom:10px">每个服务商填 Base URL（一般以 /v1 结尾）、API Key，以及这个服务商下可用的模型（每行一个，格式：模型ID 或 模型ID | 显示名）。</div>
+    <div id="providers"></div>
+  </div>
+
+  <div class="footer">
+    <div class="hint" id="msg"></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn" id="btnCancel">取消</button>
+      <button class="btn primary" id="btnSave">保存设置</button>
+    </div>
+  </div>
+
+<script>
+(function(){
+  var API = '/dsh-suite/quick-assistant';
+  var state = { providers: [], defaultModel: null, translateModel: null,
+                fallback1: null, fallback2: null, fallback3: null, hotkey: 'Ctrl+E',
+                readClipboard: true, closeOnBlur: true, autostart: true, defaultSystem: '', translateEngine: 'free-first', wechatDir: '', updInfo: null };
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function mval(m){ return m ? (m.provider + '\u0001' + m.id) : ''; }
+  function parseMval(v){ if(!v) return null; var i=v.indexOf('\u0001'); return i<0?null:{provider:v.slice(0,i),id:v.slice(i+1)}; }
+
+  // 实时探测微信 OCR 引擎：显示找到/没找到与来源，没找到给出明确引导。
+  function probeWechat(done){
+    function finish(){ if(typeof done==='function') done(); }
+    var badge=$('wxBadge'), det=$('wxDetect'), guide=$('wxGuide');
+    badge.textContent='检测中…'; badge.style.color=''; badge.style.background='';
+    det.textContent='正在检测本机微信…'; guide.style.display='none';
+    fetch(API + '/wechat-probe', {cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      if(!d || !d.ok){ det.textContent='检测失败（程序没在运行？）'; finish(); return; }
+      var src = d.source==='manual' ? '（手动指定）' : (d.source==='auto' ? '（自动找到）' : '');
+      if(d.found){
+        badge.textContent='已就绪'; badge.style.color='#177245'; badge.style.background='rgba(23,114,69,.10)';
+        det.innerHTML='<b style="color:#177245">✓ 已找到微信 OCR 引擎'+src+'</b><br>引擎：'+esc(d.exe)+'<br>微信目录：'+esc(d.dir);
+        guide.style.display='none';
+      } else if(d.status==='dll_missing'){
+        badge.textContent='缺文件'; badge.style.color='#c0392b'; badge.style.background='rgba(192,57,43,.10)';
+        det.innerHTML='<b style="color:#c0392b">✗ 程序缺少 wxocr_bridge.exe / wcocr.dll</b>';
+        guide.style.display='block';
+        guide.innerHTML='这是程序自带的两个小文件，可能被杀毒软件误删了。请把整个程序文件夹重新解压一次，再点「重新检测」。';
+      } else {
+        badge.textContent='未找到'; badge.style.color='#b7791f'; badge.style.background='rgba(183,121,31,.10)';
+        det.innerHTML='<b style="color:#b7791f">! 没有自动找到微信 OCR</b><br>（没有它也能用：截屏翻译会自动退回系统自带认字，只是没这么准。）';
+        guide.style.display='block';
+        guide.innerHTML='想用微信引擎的话，二选一：<br>① 在这台电脑安装<b>微信电脑版 4.x</b>，并用微信登录一次（它会自动下载 OCR 组件），然后点「重新检测」；<br>② 或者直接在上面手动填写微信的安装目录（里面能找到 <b>XNet.dll</b> 或 <b>Weixin.dll</b> 的那一层文件夹），也可以直接填 <b>wxocr.dll</b> 这个文件，填好后点右下角「保存设置」。';
+      }
+      finish();
+    }).catch(function(){ det.textContent='检测失败（程序没在运行？）'; finish(); });
+  }
+
+  function load(){
+    fetch(API + '/settings', {cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      if(!d || !d.ok) return;
+      state.providers = d.providers || [];
+      state.defaultModel = d.defaultModel || null;
+      state.translateModel = d.translateModel || null;
+      state.fallback1 = d.fallback1 || null;
+      state.fallback2 = d.fallback2 || null;
+      state.fallback3 = d.fallback3 || null;
+      state.hotkey = d.hotkey || 'Ctrl+E';
+      state.readClipboard = !!d.readClipboard;
+      state.closeOnBlur = !!d.closeOnBlur;
+      state.autostart = !!d.autostart;
+      state.defaultSystem = d.defaultSystem || '';
+      state.translateEngine = d.translateEngine || 'free-first';
+      state.wechatDir = d.wechatDir || '';
+      render();
+      probeWechat();
+      checkUpdate(false);
+    }).catch(function(){ $('msg').className='bad'; $('msg').textContent='读取设置失败'; });
+  }
+
+  function modelOptions(){
+    var out = [];
+    state.providers.forEach(function(p){
+      (p.models||[]).forEach(function(m){
+        var pn=(p.displayName && p.displayName.indexOf('?')<0)?p.displayName:p.key;
+        var mn=(m.name && m.name.indexOf('?')<0)?m.name:m.id;
+        out.push({provider:p.key, id:m.id, label:pn+' · '+mn});
+      });
+    });
+    return out;
+  }
+
+  function render(){
+    $('provCount').textContent = state.providers.length;
+    var host = $('providers');
+    if(!state.providers.length){
+      host.innerHTML = '<div class="empty">还没有服务商。点「从 DSH 一键导入」可以自动带上你现有的模型和 Key，或手动添加。</div>';
+    } else {
+      host.innerHTML = state.providers.map(function(p,i){
+        var modelsText = (p.models||[]).map(function(m){ var nm=m.name; if(nm && (nm.indexOf('?')>=0)) nm=''; return m.id + (nm && nm!==m.id ? ' | '+nm : ''); }).join('\n');
+        return '<div class="card" style="background:#fbfbfd;box-shadow:none" data-i="'+i+'">'
+          + '<div class="row">'
+          + '<label style="flex:0 0 130px"><span>服务商 ID</span><input type="text" data-f="key" value="'+esc(p.key)+'" /></label>'
+          + '<label style="flex:1"><span>显示名</span><input type="text" data-f="displayName" value="'+esc((p.displayName && p.displayName.indexOf('?')<0) ? p.displayName : p.key)+'" /></label>'
+          + '<button class="btn danger" data-del="'+i+'">删除</button>'
+          + '</div>'
+          + '<div class="row"><label><span>Base URL</span><input type="text" data-f="baseURL" value="'+esc(p.baseURL||'')+'" placeholder="https://api.example.com/v1" /></label></div>'
+          + '<div class="row"><label><span>API Key</span><input type="password" data-f="apiKey" value="'+esc(p.apiKey||'')+'" placeholder="sk-..." /></label></div>'
+          + '<div class="row"><label><span>模型（每行：模型ID 或 模型ID | 显示名）</span><textarea data-f="models">'+esc(modelsText)+'</textarea></label></div>'
+          + '</div>';
+      }).join('');
+    }
+    // selects
+    var opts = modelOptions();
+    function fill(sel, cur){
+      var html = '<option value="">— 请选择模型 —</option>';
+      opts.forEach(function(o){ html += '<option value="'+esc(o.provider+'\u0001'+o.id)+'"'+(cur&&cur.provider===o.provider&&cur.id===o.id?' selected':'')+'>'+esc(o.label)+'</option>'; });
+      sel.innerHTML = html;
+    }
+    fill($('selDefault'), state.defaultModel);
+    fill($('selTranslate'), state.translateModel);
+    $('selEngine').value = state.translateEngine || 'free-first';
+    fill($('selFb1'), state.fallback1);
+    fill($('selFb2'), state.fallback2);
+    fill($('selFb3'), state.fallback3);
+    $('hotkey').value = state.hotkey || 'Ctrl+E';
+    $('readClipboard').checked = state.readClipboard;
+    $('closeOnBlur').checked = state.closeOnBlur;
+    $('autostart').checked = state.autostart;
+    $('wechatDir').value = state.wechatDir || '';
+  }
+
+  // 从 DOM 收集服务商编辑结果
+  function collect(){
+    var arr = [];
+    var cards = $('providers').querySelectorAll('[data-i]');
+    for(var i=0;i<cards.length;i++){
+      var c = cards[i];
+      function val(f){ var el=c.querySelector('[data-f="'+f+'"]'); return el?el.value:''; }
+      var models = val('models').split('\n').map(function(line){
+        line = line.trim(); if(!line) return null;
+        var parts = line.split('|');
+        var id = parts[0].trim();
+        var name = parts.length>1 ? parts.slice(1).join('|').trim() : id;
+        return id ? {id:id, name:name} : null;
+      }).filter(Boolean);
+      arr.push({ key: val('key').trim(), displayName: val('displayName').trim(), baseURL: val('baseURL').trim(), apiKey: val('apiKey'), models: models });
+    }
+    return arr;
+  }
+
+  function save(){
+    var payload = {
+      version: 1,
+      providers: collect(),
+      defaultModel: parseMval($('selDefault').value),
+      translateModel: parseMval($('selTranslate').value),
+      fallback1: parseMval($('selFb1').value),
+      fallback2: parseMval($('selFb2').value),
+      fallback3: parseMval($('selFb3').value),
+      hotkey: $('hotkey').value.trim() || 'Ctrl+E',
+      readClipboard: $('readClipboard').checked,
+      closeOnBlur: $('closeOnBlur').checked,
+      autostart: $('autostart').checked,
+      defaultSystem: state.defaultSystem || '',
+      translateEngine: $('selEngine').value,
+      wechatDir: ($('wechatDir').value || '').trim()
+    };
+    $('msg').className='hint'; $('msg').textContent='保存中…';
+    fetch(API + '/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})
+      .then(function(r){return r.json();}).then(function(d){
+        if(d && d.ok){
+          $('msg').className='ok'; $('msg').textContent='已保存，正在返回面板…';
+          state.providers = d.providers || payload.providers;
+          state.defaultModel = d.defaultModel; state.translateModel = d.translateModel;
+          state.fallback1 = d.fallback1; state.fallback2 = d.fallback2; state.fallback3 = d.fallback3;
+          state.hotkey = d.hotkey; state.readClipboard=d.readClipboard; state.closeOnBlur=d.closeOnBlur; state.autostart=d.autostart; state.translateEngine=d.translateEngine || 'free-first'; state.wechatDir=d.wechatDir || '';
+          render();
+          // 保存后按新路径重新探测一次，用户能立刻看到有没有找到微信。
+          probeWechat(function(){ window.setTimeout(goBack, 650); });
+        } else { $('msg').className='bad'; $('msg').textContent='保存失败'; }
+      }).catch(function(){ $('msg').className='bad'; $('msg').textContent='保存失败（程序没在运行？）'; });
+  }
+
+  // ===== 检查更新 =====
+  function fmtSize(n){ n=parseInt(n||0,10); if(!n) return ''; return n>=1048576 ? (n/1048576).toFixed(1)+' MB' : (n/1024).toFixed(0)+' KB'; }
+  function checkUpdate(manual){
+    var msg=$('updMsg');
+    msg.className='hint'; msg.textContent=manual?'正在检查…':'';
+    $('btnInstallUpdate').style.display='none';
+    $('updNotes').style.display='none';
+    fetch(API + '/update-check', {cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      $('curVer').textContent = d && d.current ? d.current : '2.1.0';
+      if(!d || !d.ok){ if(manual){ msg.className='bad'; msg.textContent='连不上：'+((d&&d.error)||'未知错误'); } return; }
+      if(!d.hasUpdate){ if(manual){ msg.className='ok'; msg.textContent='已是最新版本 v'+d.current; } return; }
+      state.updInfo=d;
+      msg.className='ok';
+      if(d.mustUpdate){ msg.textContent='强制更新：v'+d.version+'（必须升级，启动时会自动安装）'; }
+      else { msg.textContent='发现新版本 v'+d.version+(d.total?'（约 '+fmtSize(d.total)+'）':''); }
+      $('updNotes').textContent=d.notes||''; $('updNotes').style.display='block';
+      $('btnInstallUpdate').style.display='inline-block';
+    }).catch(function(){ if(manual){ msg.className='bad'; msg.textContent='检查失败（程序没在运行？）'; } });
+  }
+  $('btnCheckUpdate').onclick = function(){ checkUpdate(true); };
+  $('btnInstallUpdate').onclick = function(){
+    if(!state.updInfo) return;
+    var notes=$('updNotes').textContent||'';
+    if(!state.updInfo.mustUpdate && !window.confirm('确定更新到 v'+state.updInfo.version+' 吗？\n\n'+notes+'\n\n下载完成后会自动替换并重启程序。')) return;
+    var msg=$('updMsg'); msg.className='hint'; msg.textContent='正在下载更新，请勿关闭…';
+    $('btnInstallUpdate').disabled=true;
+    fetch(API + '/update-install', {method:'POST'}).then(function(r){return r.json();}).then(function(d){
+      if(d && d.ok){ msg.className='ok'; msg.textContent='下载完成，正在重启…'; }
+      else { msg.className='bad'; msg.textContent='更新失败：'+((d&&d.error)||'未知错误'); $('btnInstallUpdate').disabled=false; }
+    }).catch(function(){ msg.className='bad'; msg.textContent='更新失败'; $('btnInstallUpdate').disabled=false; });
+  };  $('btnSave').onclick = save;
+  $('btnReload').onclick = load;
+  $('btnWxProbe').onclick = function(){
+    var m=$('wxProbeMsg'); m.className='hint'; m.textContent='检测中…';
+    probeWechat(function(){ m.textContent='检测完成'; });
+  };
+  $('btnAdd').onclick = function(){
+    collect();
+    state.providers.push({key:'new',displayName:'新服务商',baseURL:'',apiKey:'',models:[]});
+    render();
+    var cards = document.querySelectorAll('#providers [data-i]');
+    var last = cards.length ? cards[cards.length-1] : null;
+    if(last){
+      last.classList.add('flash');
+      last.scrollIntoView({block:'center'});
+      var first = last.querySelector('[data-f="key"]');
+      if(first){ try{ first.focus(); first.select(); }catch(e){} }
+    }
+    var m = $('msg'); m.className='hint'; m.textContent='已添加 1 个服务商，填好后点右下角「保存设置」';
+  };
+  $('providers').addEventListener('click', function(e){
+    var del = e.target.getAttribute && e.target.getAttribute('data-del');
+    if(del !== null && del !== undefined){ collect(); state.providers.splice(parseInt(del,10),1); render(); var m=$('msg'); m.className='hint'; m.textContent='已删除 1 个服务商，点右下角「保存设置」后生效'; }
+  });
+  $('btnImport').onclick = function(){
+    $('msg').className='hint'; $('msg').textContent='正在从 DSH 导入…';
+    fetch(API + '/import-dsh', {method:'POST'}).then(function(r){return r.json();}).then(function(d){
+      if(d && d.ok){
+        state.providers = d.providers || []; state.defaultModel = d.defaultModel || null; state.translateModel = d.translateModel || null;
+        state.fallback1 = d.fallback1 || null; state.fallback2 = d.fallback2 || null; state.fallback3 = d.fallback3 || null;
+        render();
+        $('msg').className='ok'; $('msg').textContent = d.message || '导入完成';
+      } else { $('msg').className='bad'; $('msg').textContent = (d && d.message) || '导入失败'; }
+    }).catch(function(){ $('msg').className='bad'; $('msg').textContent='导入失败'; });
+  };
+  $('btnTest').onclick = function(){
+    var m = parseMval($('selDefault').value);
+    if(!m){ $('testMsg').className='bad'; $('testMsg').textContent='请先选择默认模型'; return; }
+    $('testMsg').className='hint'; $('testMsg').textContent='测试中…';
+    fetch(API + '/test', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:m,text:'你好'})})
+      .then(function(r){return r.json();}).then(function(d){
+        if(d && d.ok){ $('testMsg').className='ok'; $('testMsg').textContent='成功：'+(d.reply||'').slice(0,40); }
+        else { $('testMsg').className='bad'; $('testMsg').textContent='失败：'+((d&&d.error)||'无返回'); }
+      }).catch(function(){ $('testMsg').className='bad'; $('testMsg').textContent='请求失败'; });
+  };
+
+  function postToHost(msg){
+    try {
+      if (window.chrome && window.chrome.webview) { window.chrome.webview.postMessage(msg); return true; }
+    } catch (e) {}
+    return false;
+  }
+  function closeWindow(){
+    if (!postToHost({ type: 'close' })) { try { window.close(); } catch (e) {} }
+  }
+  function goBack(){
+    // 返回上一层（面板），窗口不关闭
+    if (!postToHost({ type: 'back' })) closeWindow();
+  }
+  var btnClose = document.getElementById('btnClose');
+  if (btnClose) btnClose.onclick = closeWindow;
+  var btnBack = document.getElementById('btnBack');
+  if (btnBack) btnBack.onclick = goBack;
+  var btnCancel = document.getElementById('btnCancel');
+  if (btnCancel) btnCancel.onclick = goBack;   // 取消＝不保存，直接回面板
+
+  load();
+})();
+</script>
+</div>
+</body>
+</html>
