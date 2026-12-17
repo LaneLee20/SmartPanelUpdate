@@ -113,7 +113,7 @@
     <div class="hint" style="margin-bottom:8px">截屏翻译借用电脑里已安装的<b>微信电脑版</b>来认字（离线、准确）。程序会自动在注册表、各磁盘里找它；换台电脑一般能直接找到。</div>
     <div id="wxDetect" class="hint" style="margin-bottom:8px">正在检测本机微信…</div>
     <div class="row" style="margin-bottom:6px">
-      <label><span>微信路径（自动找不到时手动指定，可填微信安装目录或 wxocr.dll 文件）</span><input type="text" id="wechatDir" placeholder="留空＝自动查找，例如 D:\soft\Weixin 或 C:\Program Files\Tencent\Weixin" /></label>
+      <label><span>微信路径（自动找不到时手动指定，可填微信安装目录或 wxocr.dll 文件）</span><input type="text" id="wechatDir" placeholder="留空＝自动查找，例如 <SOFT_DIR>\Weixin 或 <PROGRAM_FILES>\Tencent\Weixin" /></label>
     </div>
     <div class="hint" id="wxGuide" style="display:none;margin-bottom:8px;line-height:1.7"></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">

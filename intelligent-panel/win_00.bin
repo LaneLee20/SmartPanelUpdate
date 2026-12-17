@@ -437,7 +437,12 @@
   /* ---------- markdown 渲染（轻量、零依赖、先转义再生成标签，模型输出带不进任何原始 HTML） ---------- */
   function mdInline(s) {
     var out = String(s == null ? '' : s);
-    out = out.replace(/`([^`]+)`/g, function (m, c) { return '<code>' + c + '</code>'; });
+    // 先把行内代码块存进占位符，等其它 markdown 处理完再还原，
+    // 否则代码块里的 **x** 会被误加粗成 <code><strong>x</strong></code>。
+    var codes = [];
+    out = out.replace(/`([^`]+)`/g, function (m, c) {
+      return '\u0000' + (codes.push(c) - 1) + '\u0000';
+    });
     out = out.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
     out = out.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
     out = out.replace(/(^|[^*])\*([^*\s][^*\n]*)\*/g, '$1<em>$2</em>');
@@ -446,6 +451,9 @@
     out = out.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, function (m, t, u) {
       if (!/^https?:\/\//i.test(u)) return t;
       return '<a href="' + u + '" target="_blank" rel="noreferrer noopener">' + t + '</a>';
+    });
+    out = out.replace(/\u0000(\d+)\u0000/g, function (m, i) {
+      return '<code>' + codes[+i] + '</code>';
     });
     return out;
   }
@@ -1715,7 +1723,12 @@ if (p.alignKey === key) {
 
   window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { handleEsc(); return; }
-    if (e.key === 'c' && state.route !== 'home' && !state.loading) { copyLast(); return; }
+    if (e.key === 'c' && state.route !== 'home' && !state.loading) {
+      // 输入框/可编辑区打字时（如 claude、because）不劫持 c，否则每敲一个 c 都把上一条回答写进剪贴板
+      var t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      copyLast(); return;
+    }
   });
 
   function handleEsc() {
